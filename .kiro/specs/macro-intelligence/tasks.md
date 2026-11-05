@@ -2,25 +2,21 @@
 
 `requirements.md`와 `design.md`를 구현하는 작업 목록이다. 본격 착수 시 Kiro CLI에서 `/spec macro-intelligence`(한 작업씩) 또는 `/spec run macro-intelligence`(범위 선택 실행)로 진행한다. 각 작업은 "구현 → 테스트 → 검증"이 끝나야 완료로 체크한다.
 
-## 일정 개요 (12주 제안안)
+## 일정 개요 및 마일스톤 (1인 개발 현실적 6~8주 로드맵)
 
-운영기관의 공식 일정(멘토링, 중간 점검, 최종 발표)을 확인한 뒤 주차를 맞춘다.
+1인 개발자 및 12월 마감 일정에 맞추어, 멘토링 권고사항을 반영한 6~8주 집중 실행 마일스톤을 확정한다.
 
-| 주차 | 단계 | 마일스톤 |
+| 주차 | 단계 | 마일스톤 및 완료 판정 기준 |
 | --- | --- | --- |
-| W1 | 1. 착수 준비, 프로토타입 인벤토리 | 재사용 목록 확정 |
-| W2~W3 | 2. Data Foundation (BOK 대상) | **M1** 7일 연속 자동 수집 |
-| W3~W4 | 3. Macro Analytics | |
-| W4~W5 | 4. 6대 Analyst Agents | |
-| W5~W6 | 5. News Engine, 교차검증 | |
-| W6~W7 | 6. Scenario·Forecast (BOK → Fed·원/달러) | **M2** BOK 1M~12M 확률 매일 생성 |
-| W7~W9 | 7. 백테스트, 확률 보정 | **M3** 백테스트 리포트 v1 |
-| W8~W10 | 8. 리포트·API, 9. 웹 MVP | **M4** 실데이터 웹 MVP |
-| W9~W10 | 10. 하이브리드 추론, 비용 최적화 | 비용 절감률 측정 |
-| W10~W11 | 11. 보안·컴플라이언스, AWS 배포 | |
-| W11~W12 | 12. CBT, 정식 오픈 준비 | **M5** CBT 결과와 오픈 판단 |
+| **W1** | 1. 착수 준비, 프로토타입 인벤토리, 이벤트 캘린더 v1 | 재사용 모듈 확정, 금통위 일정(24~40회) 로드 |
+| **W2** | 2. Data Foundation (스냅샷 단위 수집 및 vintage 저장) | **M1**: 금통위 결정 직전 스냅샷 as-of 수집 및 저장 검증 |
+| **W3** | 3. Macro Analytics & 4. 6대 Analyst Agents | 결정론적 피처 연산 + 6대 에이전트 `AgentSignal` 추출 검증 |
+| **W4** | 5. 뉴스 교차검증 & 6. Forecast Engine (로지스틱 + 보정) | **M2**: Python 정규화 로지스틱 확률 산출 및 Temperature Scaling 완료 |
+| **W5** | 7. 스냅샷 백테스트 및 4층 성과 지표 체계 | **M3**: 스냅샷 백테스트 리포트 v1 (RPS, BSS > 0 검증) |
+| **W6** | 8. 리포트 생성 & 9. 반응형 웹 MVP 구축 | **M4**: 실데이터 웹 MVP (대시보드 + 대출이자 계산기 + 5대 면책) |
+| **W7~W8** | 10. 오차 피드백 재보정 & 12. 소규모 사용자 검증(Live) | **M5**: 전향적(Live) 예측 기록 개시 및 10~30명 검증 완료 |
 
-감리 관점 점검(요구사항 31): W1에 품질관리계획서·데이터 명세서 v1, **M3**와 **M5**에 자체점검표 판정을 마일스톤 산출물로 함께 낸다. 멘토링 일정이 정해지면 자체점검표 검토를 첫 안건으로 잡는다.
+- **Post-MVP 공식 이연**: Electron 데스크톱 앱 패키징, B2B API 상품화, 일별 5개년 전수 백테스트는 본 과제 범위에서 제외하고 Post-MVP로 공식 이연한다.
 
 ## 범위 우선순위 (1인 12주 실현성)
 
@@ -105,19 +101,25 @@
     - 대상별 feature 묶음을 입력 vintage ID와 함께 저장하고, 같은 입력이면 같은 출력이 나오는지 재현성 테스트를 둔다.
     - _Requirements: 2.3_
 
-- [ ] 4. 6대 Analyst Agents
-  - [ ] 4.1 `AgentSignal` JSON Schema와 검증기
-    - 스키마 실패 시 재요청 2회, 이후 결측 처리(confidence 0).
-    - _Requirements: 5.1, 5.2_
-  - [ ] 4.2 Grounding 검증
-    - 인용 수치가 입력 feature에 있는지 확인한다. 기존 Grounding Verification을 확장한다.
-    - _Requirements: 5.3_
-  - [ ] 4.3 물가·성장·고용 에이전트 (프롬프트 v1, 도메인 도구만 허용)
-    - _Requirements: 5.1, 5.4_
-  - [ ] 4.4 금융환경·대외지정학·중앙은행 에이전트
-    - _Requirements: 5.1, 5.4_
-  - [ ] 4.5 에이전트 계약 테스트
-    - Mock LLM 응답으로 정상, 스키마 오류, 근거 없는 수치 케이스를 검증한다.
+- [ ] 4. 6대 Analyst Agents 및 정책결정자 행동 패턴 모델링
+  - [ ] 4.1 `AgentSignal` JSON Schema 및 4대 안전장치 구현
+    - `direction`, `strength`, `trend`, `key_drivers`, `rationale` 공통 규격 강제.
+    - 4대 안전장치: ① 도메인 격리(에이전트별 전용 도구만 접근), ② 수치 Grounding 검증(미인용 수치 거부), ③ 스키마 재시도 2회 후 결측(`abstain=true`) 처리, ④ 뉴스 교차검증 연동.
+    - _Requirements: 5.1, 5.2, 5.3_
+  - [ ] 4.2 물가(inflation, 25%) & 성장(growth, 15%) 에이전트 프롬프트 v2
+    - 물가: CPI/Core CPI 목표치(2%) 안착 여부 및 서프라이즈 분석.
+    - 성장: 반도체·수출 경기와 민간소비 양극화(K자형) 및 내수 모멘텀 진단.
+    - _Requirements: 5.1_
+  - [ ] 4.3 고용(labor, 15%) & 금융환경(financial, 20%) 에이전트 프롬프트 v2
+    - 고용: 완전고용 및 서비스업 임금발 2차 인플레 압력 점검.
+    - 금융환경: **정책결정자 핵심 고민 반영** (가계부채 누증, 수도권 부동산 매매가격 불안, 환율 급등에 따른 금리 인하 제약 HAWKISH 압력 포착).
+    - _Requirements: 5.1_
+  - [ ] 4.4 대외지정학(global, 10%) & 중앙은행 커뮤니케이션(centralbank, 15%) 에이전트
+    - 대외지정학: 유가 공급 쇼크, 미-한 금리 역전차(자본유출 리스크) 점검.
+    - 중앙은행: **정책결정자 행동/사회적 패턴 포착** (의결문 톤 분석, '금융안정' vs '성장' 키워드 빈도, 기자회견 질의응답 뉘앙스, 금통위원 소수의견 파악).
+    - _Requirements: 5.1_
+  - [ ] 4.5 에이전트 계약 테스트 및 단일 프롬프트 비교 실험
+    - Mock LLM 기반 정상/결측/할루시네이션 검증 및 6대 에이전트 vs 단일 프롬프트 정확도·토큰 효율성 비교 리포트 산출.
     - _Requirements: 5.1~5.3_
 
 - [ ] 5. News Engine과 교차검증
@@ -135,40 +137,36 @@
     - 서술-지표 매핑표, `CONSISTENT | PARTIAL | CONFLICT` 판정, 가중치 조정 기록.
     - _Requirements: 6.1~6.3_
 
-- [ ] 6. Scenario·Forecast Engine (BOK 먼저)
-  - [ ] 6.1 압력 지수 계산과 테스트
-    - _Requirements: 7.3_
-  - [ ] 6.2 다항 로지스틱 확률 모델 (사전 파라미터), 확률 합 100% 검증
-    - _Requirements: 7.2, 8.1_
-  - [ ] 6.3 Scenario Engine
-    - 서술·경로는 LLM, 확률은 코드가 만든다. LLM 조정은 ±10%p로 제한하고 사유를 기록한다.
-    - _Requirements: 7.1, 7.3_
-  - [ ] 6.4 Forecast 이력 append-only 저장 (모델·프롬프트 버전, 입력 vintage 포함)
-    - _Requirements: 8.2_
-  - [ ] 6.5 체크포인트 M2: BOK 1M~12M 확률이 실제 데이터로 매일 생성되는지 확인
-  - [ ] 6.6 Fed, 원/달러로 확장 (결과 범주 정의 적용)
-    - _Requirements: 8.1, 8.3_
+- [ ] 6. Scenario·Forecast Engine (역할 분리 및 확률 모형화)
+  - [ ] 6.1 정책 압력 지수(Pressure Index) 계산 모듈 (Python)
+    - 6대 에이전트 신호($s_i = 	ext{direction} 	imes 	ext{strength}$) 가중 합산($\sum w_i \cdot s_i$) 및 단위 테스트.
+    - _Requirements: 7.2_
+  - [ ] 6.2 Python 정규화 로지스틱 확률 산출기 및 Temperature Scaling 보정
+    - 매크로 피처 + 에이전트 점수 기반 3구간(인하·동결·인상) 확률 산출 ($p(k|x) = 	ext{softmax}((Wx+b)/T)$).
+    - 단일 파라미터 $T$ 최적화(NLL 최소화) 모듈 구현 및 확률 합 100% 강제.
+    - Crisis 국면 확률은 VIX·환율 변동성 임계값 규칙 기반으로 별도 축 분리 산출.
+    - _Requirements: 7.1, 7.2, 7.3_
+  - [ ] 6.3 정답 정의서 및 스냅샷 append-only 저장소
+    - 한국은행 기준금리 결정 정답 정의(인하 ≤ -25bp, 동결 0bp, 인상 ≥ +25bp).
+    - 회차별 입력 vintage, 에이전트 신호, 산출 확률, 온도 $T$ 동결 저장.
+    - _Requirements: 8.1, 8.2_
+  - [ ] 6.4 체크포인트 M2: BOK 스냅샷 기반 3구간 확률 산출 및 Temperature Scaling 파이프라인 검증 완료
 
-- [ ] 7. 백테스트와 확률 보정
-  - [ ] 7.1 Walk-forward 러너
-    - vintage ≤ T를 강제하고, 위반하면 실패하는 테스트를 둔다.
-    - _Requirements: 13.1_
-  - [ ] 7.2 지표 계산: Brier, Log Loss, ECE, Accuracy, 부트스트랩 신뢰구간
+- [ ] 7. 금통위 스냅샷 백테스트 및 4층 성과 지표 평가
+  - [ ] 7.1 금통위 스냅샷(24~40회) vintage 데이터셋 및 베이스라인 2종 구축
+    - 금통위 결정 직전 시점 스냅샷 구축 (as-of 통제, 라벨 누수 원천 차단).
+    - 베이스라인 B1(직전 동결 유지) 및 B2(시장 내재 기대) 모듈 구현.
+    - _Requirements: 13.1, 13.2_
+  - [ ] 7.2 4층 성과 지표 산출기 구현
+    - 1층(정확도): **RPS (주지표)**, Brier Score, Log Loss.
+    - 2층(보정): Temperature Scaling 보정 전후 3구간 신뢰도 표 및 ECE.
+    - 3층(상대 우위): **Brier Skill Score ($BSS = 1 - BS_{model} / BS_{baseline}$)** 산출 (BSS > 0 판정).
+    - 4층(경제적 가치): 변동/고정금리 대출자 관점의 이자비용 차이 계산.
     - _Requirements: 13.2_
-  - [ ] 7.3 기준선: 무변화, 시장 내재 기대, 범용 LLM 단독 질의, 테일러 준칙
-    - _Requirements: 13.2_
-  - [ ] 7.4 확률 보정(Platt → Isotonic 비교)과 앙상블 α 결정
-    - _Requirements: 13.2_
-  - [ ] 7.5 LLM 미래 정보 누출 실험 (익명화 입력 vs 원본 입력 비교)
-    - _Requirements: 13.4_
-  - [ ] 7.6 평가 게이트
-    - `gate_eval.py`를 확장해 기준선 대비 악화 시 실패하게 한다.
-    - 결정론적 AND 조건(Brier 비악화·근거 위반 0·회귀 전수 통과), 국가·대상·기간별 케이스 판정, `gate_history.json`, 일부러 나쁘게 만든 프롬프트 차단 테스트, 포인터 방식 승격·롤백.
-    - Judge는 피평가 모델과 다른 모델, 데이터셋 정상 70%·엣지 20%·적대 10%, 5회 중 4회 통과.
-    - _Requirements: 13.2, 14.3_
-  - [ ] 7.7 체크포인트 M3: 백테스트 리포트 v1
-    - 같은 시점에 자체점검표 1차 판정(6단계 × 3관점 + LLM 고유 항목), 근거 산출물 경로 연결, "미흡" 항목 조치 계획. 멘토 검토 요청.
-    - _Requirements: 31.5, 31.8_
+  - [ ] 7.3 전향적 예측(Live Track Record) 체계 및 모델 기억 누수 통제
+    - 사전학습 컷오프 이후 구간 우선 평가 및 도래하는 금통위 사전 스냅샷 동결 기록 파이프라인.
+    - _Requirements: 13.3, 13.4_
+  - [ ] 7.4 체크포인트 M3: 백테스트 리포트 v1 산출 및 BSS 개선 판정 완료 (멘토링 리뷰 준비)
 
 - [ ] 8. 리포트·조기경보·API
   - [ ] 8.1 Report Generator와 Output Validator
@@ -224,6 +222,10 @@
   - [ ] 9.6a 정책 진단·직업군 영향·가계 행동 진단·자산시장 영향 탭을 `/v1/advisory/latest`, `/v1/occupations/latest`, `/v1/household/latest`, `/v1/markets/latest`와 연결
     - 데모의 `src/data/policy.ts`, `src/data/household.ts`, `src/data/markets.ts` 타입을 응답 계약으로 쓴다. 시나리오 전환 시 직업군 순서 재계산 E2E 포함.
     - _Requirements: 19.3, 20.3, 21.3, 24.1_
+  - [ ] 9.7 BYOK(Bring Your Own Key) 입력 토글 및 실시간 시나리오 시뮬레이션 인터랙션 구축
+    - 상단 헤더에 레이아웃을 훼손하지 않는 독립적인 API Key 토글(모달)을 배치하고 로컬 스토리지에 암호화/마스킹 상태로 저장
+    - 시나리오 탭에 '실시간 시나리오 시뮬레이션 시작' 버튼 및 파이프라인 진행 상태(수집→신호추출→로지스틱회귀→Temperature Scaling) 시각화 연동
+    - _Requirements: 18.5_
   - [ ] 9.6b 외부 리서치 보조 근거 표시와 그라운딩 검색 제안 영역
     - 보고서·그라운딩 근거를 쓴 문장에 출처 표시, 그라운딩 결과를 직접 보여주는 질의응답에는 검색 제안 영역을 둔다.
     - _Requirements: 22.5, 23.5_
