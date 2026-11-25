@@ -1,6 +1,17 @@
-# macro 패키지 — Live 예측 스냅샷 (tasks 0.1)
+# macro 패키지 문서
 
-`macro/`는 Macro Intelligence 백엔드 패키지다. 지금은 tasks.md 0.1 "금통위 T-1 전향적 예측 스냅샷 동결"에 필요한 최소 경로만 들어 있고, 이후 작업(수집기·백테스트·API)에서 확장한다.
+`macro/`는 Macro Intelligence 백엔드 패키지다(별도 코드 저장소). 이 문서는 스냅샷 1호를 만든 초기 경로를 설명하고, 이후 추가된 부분은 아래 문서로 나눴다.
+
+| 문서 | 다루는 것 |
+| --- | --- |
+| [data.md](data.md) | 데이터 소스 점검, 지표 카탈로그, 수집기, 지표별 확보 결과 |
+| [pipeline.md](pipeline.md) | 금통위 일정·의결문, 결정론 연산, 피처, 규칙 기반 신호 |
+| [model-backtest.md](model-backtest.md) | 확률 모형 적합, 백테스트 방법 |
+| [backtest-report.md](backtest-report.md) | 백테스트 결과(자동 생성) |
+| [serving.md](serving.md) | 6대 에이전트 v2, 일일 파이프라인, REST API, 색인, 웹용 스냅샷 |
+| [ops.md](ops.md) | 스케줄, 7대 지원 도구, 배포, 필요한 키 |
+
+아래는 tasks 0.1 "금통위 T-1 전향적 예측 스냅샷 동결"에 쓴 초기 경로다.
 
 ## 왜 필요한가
 
@@ -16,7 +27,7 @@ python -m macro.live_snapshot --meeting-date 2026-11-26 --no-llm    # LLM 없이
 
 - `ECOS_API_KEY`가 환경변수에 없으면 ECOS 공개 샘플 키(요청당 10행)로 조회한다. 그래서 조회 구간을 10행 이하로 잘라 여러 번 부른다.
 - FRED는 키가 필요 없는 공개 CSV(`fredgraph.csv`)를 쓴다.
-- LLM은 `aitestbed_client.AITestbedClient`(`.env`의 `AITESTBED_API_KEY`)를 쓴다. 키가 없거나 호출이 실패하면 해당 에이전트를 결측 처리하고 끝까지 진행한다.
+- LLM은 `macro/llm.py`의 `AITestbedProvider`(`.env`의 `AITESTBED_API_KEY`)를 쓴다. 키가 없거나 호출이 실패하면 해당 에이전트를 결측 처리하고 끝까지 진행한다.
 
 ## 처리 흐름
 
@@ -60,6 +71,35 @@ ingest.py (ECOS·FRED 원자료) → live_snapshot.py (지표 가공)
 - 하는 일: 수집 → 지표 가공(YoY·MoM·1개월 변화·스프레드·VIX Z-score) → 에이전트 → 확률 → 동결.
 - 안전장치: 회의일 당일 이후에는 실행을 거부한다(사후 기록 방지). `--dry-run`은 저장하지 않는다.
 
+### `macro/integrations.py` — 7대 aitestbed 도구 비차단 어댑터 (요구사항 36.8)
+
+- 왜 필요한가: Airbyte·Elasticsearch·n8n·Sim AI·Superset·Appsmith·Grafana는 외부 도구라 점검·토큰 만료가 생긴다. 이들이 죽어도 예측 계산과 웹 응답은 멈추면 안 된다.
+- `call(tool, fn, fallback=None)`: 도구 호출이 예외를 내거나 실패 상태(`status`가 `"ok"`·`"healthy"`가 아니거나 `success: False`)를 돌려주면 `fallback`을 실행한다. 어떤 경우에도 예외를 올리지 않는다.
+- `health()`: 루트의 `*_client.py` 7종의 `check_health()`를 차례로 부른다. 하나가 실패해도 나머지를 계속 점검한다.
+- 출력: `ToolResult(tool, ok, value, error, used_fallback)`, `health()`는 `{도구: {ok, status, error}}`.
+- 오류에는 예외 유형만 남긴다(메시지에 URL·토큰이 섞일 수 있어서).
+- 사용 예: `call("airbyte", lambda: client.trigger_sync(cid), fallback=lambda: ingest.ecos_rows(...))`.
+
+### `macro/store.py` — Observation 저장소 (vintage, as-of)
+
+- 왜 필요한가: 경제지표는 나중에 수정된다. 백테스트가 수정치를 쓰면 당시에 없던 정보를 쓴 셈이 된다(look-ahead bias).
+- `add(obs)`: 같은 `(indicator, period)`에 다른 값이 오면 덮어쓰지 않고 새 vintage로 추가한다. 값이 같으면 건너뛴다(`False`). 기존 vintage 이전·같은 날짜에 다른 값은 거부한다.
+- `get_as_of(indicator, T)`: period별로 `vintage ≤ T` 중 최신 값만 돌려준다.
+- `vintages(indicator, period)`: 한 period의 수정 이력.
+- 저장: SQLite `observations` 테이블(UPDATE·DELETE 트리거 차단). `vintage`와 `T`는 `YYYY-MM-DD`만 받는다.
+
+## 7대 도구 연결 진단 결과 (2026-11-25, `scripts/verify_all_tools.py`)
+
+| 도구 | 상태 | 계획(요구사항 36)과의 차이 |
+| --- | --- | --- |
+| n8n | 연결·인증 정상 | 클라이언트에 조회 기능만 있다. 워크플로우 등록·Webhook 호출은 n8n 화면에서 만들거나 코드를 추가해야 한다 |
+| Elasticsearch | 로컬 `:9200` 정상 | 클라이언트에 색인(쓰기) 기능이 없다. 감사 로그 Dual-Write에는 색인 메서드 추가가 필요하다. `elk.aitestbed.kr`는 TLS 인증서 검증이 꺼져 있다 |
+| Sim AI | 연결 정상 | `execute_workflow`가 있어 A/B 실험에 바로 쓸 수 있다 |
+| Superset | 로그인 정상 | 조회 기능만 있다. 원격 Superset은 NCP의 SQLite 파일을 읽을 수 없어, 접근 가능한 데이터 소스가 따로 필요하다 |
+| Grafana | 연결 정상 | 조회 기능만 있다. Superset과 같은 데이터 소스 문제가 있다 |
+| Appsmith | 가동 정상 | 조회 기능만 있다. 백오피스 화면은 Appsmith에서 직접 만들어야 하고, 권한 검사는 NCP API가 요청마다 해야 한다 |
+| Airbyte | **미가동**(로컬 `:8000` 연결 실패, 토큰 만료) | 진단 스크립트는 "정상"으로 표시하지만 실제로는 쓸 수 없다. 수집은 Python 직접 수집(`ingest.py`)이 담당한다 |
+
 ## 산출물
 
 | 위치 | 내용 |
@@ -78,5 +118,5 @@ ingest.py (ECOS·FRED 원자료) → live_snapshot.py (지표 가공)
 ## 테스트
 
 ```bash
-python -m pytest tests/test_macro_forecast.py tests/test_macro_freeze.py tests/test_macro_agents.py tests/test_macro_live_snapshot.py -q
+python -m pytest macro/tests -q      # 전체
 ```

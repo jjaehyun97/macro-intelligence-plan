@@ -53,7 +53,7 @@ macro-intelligence-demo/
    ├─ data/dataset.ts      # 국가 조합별 전 탭 데이터 조립, useData()로 사용 (→ dataset.md)
    ├─ data/global.ts       # 7개국 합산 전세계 리포트 (→ global.md)
    ├─ lib/global.ts        # 정책 기조 판정·GDP 가중 기조 지수 (→ global.md)
-   ├─ data/i18n.ts         # UI 문구 5개 언어 사전 (→ settings.md)
+   ├─ data/i18n.ts         # UI 문구 7개 언어 사전 (→ settings.md)
    ├─ lib/country.ts       # 국가 스트레스·금리차·통화 교차 변화율 (→ settings.md)
    ├─ lib/markets.ts       # 확률 가중 중앙값·상승 확률 (→ markets.md)
    ├─ lib/finance.ts       # 결정론적 계산 (→ finance.md)

@@ -37,7 +37,7 @@ crossFxChangePct(-2.1, -0.9)   // 원화 vs 유로 → −1.2
 
 ### `data/i18n.ts`
 
-- `LANGS`, `DICTS`(5개 언어 × 공통 UI 키), `translate(lang, key)`, `tabKey(id)`, `isLang()`
+- `LANGS`, `DICTS`(7개 언어 × 공통 UI 키. 국가·언어 추가 방법은 countries-and-languages.md), `translate(lang, key)`, `tabKey(id)`, `isLang()`
 - 번역 범위: 헤더 소개, 면책 배너, 탭 이름, 푸터, 설정, 국가 요약, 관심 자산 UI. 탭 본문(분석 문장)은 데모에서 한국어 원문이며, 다른 언어를 고르면 그 사실을 국가 요약 띠에 표시합니다.
 
 ### `components/Settings.tsx`
@@ -54,7 +54,7 @@ crossFxChangePct(-2.1, -0.9)   // 원화 vs 유로 → −1.2
 - 모든 언어에 모든 키가 비어 있지 않게 있는지, 모든 탭 이름 번역
 - 국가 코드 중복·스트레스 입력 유효성, BOK·Fed 값 재사용, 잘못된 코드 거부, `Intl` 실패 시 코드 반환
 - 영어 설정에서 영어 배너·관심 자산 버튼 렌더링, 터키+미국 선택 시 CBRT·39.5%·35.25%p와 "국가 조합의 예시(Mock) 데이터" 안내 표시
-- 5개 언어 × 11개 탭 SSR 렌더링
+- 7개 언어 × 11개 탭 SSR 렌더링
 
 ## 한계
 
