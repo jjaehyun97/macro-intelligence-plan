@@ -1,0 +1,877 @@
+{
+  "agent_signals": [
+    {
+      "abstain": false,
+      "agent": "inflation",
+      "direction": "HAWKISH",
+      "dispersion": 0.1,
+      "key_drivers": [
+        {
+          "feature_id": "KR_CPI.target_gap",
+          "value": 0.82
+        },
+        {
+          "feature_id": "KR_CORE_CPI.yoy",
+          "value": 2.8
+        },
+        {
+          "feature_id": "KR_IMPORT_PRICE.yoy",
+          "value": 13.51
+        },
+        {
+          "feature_id": "KR_INFL_OUTLOOK_CSI.level",
+          "value": 149.0
+        }
+      ],
+      "prompt_version": "agents@v2",
+      "rationale": "소비자물가는 2.82%로 전월 2.88%에서 소폭 둔화됐지만 물가목표를 0.82%p 웃돌고, 근원물가도 2.8%로 전월과 같은 수준을 유지하며 목표 상회 흐름이 고착되어 있다. 수입물가가 13.51% 오르고 물가수준전망 CSI가 149.0으로 높아 향후 물가 압력도 확대될 소지가 있다. 다만 소비자물가 상승률의 3개월 전 대비 변화가 0.03%p에 그쳐 방향은 완만한 긴축 우위로 판단한다.",
+      "rule_score": 0.4964,
+      "runs": [
+        0.55,
+        0.62,
+        0.65
+      ],
+      "source": "llm",
+      "strength": 0.62,
+      "trend": "STABLE",
+      "warnings": [
+        "근거 없는 수치: 100"
+      ]
+    },
+    {
+      "abstain": false,
+      "agent": "growth",
+      "direction": "HAWKISH",
+      "dispersion": 0.05,
+      "key_drivers": [
+        {
+          "feature_id": "KR_GDP_YOY.level",
+          "value": 3.4
+        },
+        {
+          "feature_id": "KR_EXPORTS.yoy_3m_avg",
+          "value": 71.97
+        },
+        {
+          "feature_id": "KR_IP.yoy",
+          "value": 4.96
+        },
+        {
+          "feature_id": "KR_RETAIL.yoy",
+          "value": 1.94
+        }
+      ],
+      "prompt_version": "agents@v2",
+      "rationale": "실질 GDP가 전기비 1.0%, 전년동기비 3.4%로 잠재성장률을 웃도는 확장 흐름을 보이고, 수출 전년동기비 3개월 평균 71.97%와 전산업생산 4.96%가 이를 뒷받침해 성장 모멘텀이 가속되고 있다. 소매판매도 1.94% 증가해 수출·생산·소비가 같은 방향으로 움직이는 점이 확인된다. 다만 소비자심리지수가 103.1로 여전히 장기평균을 상회하나 전월 대비 -2.3p 하락한 점은 확장 강도에 대한 유일한 반대 신호다.",
+      "rule_score": 0.694,
+      "runs": [
+        0.7,
+        0.72,
+        0.75
+      ],
+      "source": "llm",
+      "strength": 0.72,
+      "trend": "ACCELERATING",
+      "warnings": []
+    },
+    {
+      "abstain": false,
+      "agent": "labor",
+      "direction": "HAWKISH",
+      "dispersion": 0.0,
+      "key_drivers": [
+        {
+          "feature_id": "KR_UNEMP_SA.level",
+          "value": 2.5
+        },
+        {
+          "feature_id": "KR_UNEMP_SA.chg_3m",
+          "value": -0.3
+        },
+        {
+          "feature_id": "KR_UNEMP.chg_1y",
+          "value": -0.2
+        },
+        {
+          "feature_id": "KR_EMPLOYED.chg_1y",
+          "value": 139.0
+        }
+      ],
+      "prompt_version": "agents@v2",
+      "rationale": "실업률이 2.5%로 낮은 수준인 가운데 최근 몇 달간 -0.3%p, 전년동월 대비 -0.2%p 하락해 노동시장의 유휴 인력이 줄어드는 방향이다. 취업자 수가 전년동월 대비 139.0천명 증가해 고용 흐름이 견조하므로 임금발 물가 압력은 완화보다는 잔존하는 쪽으로 판단한다. 다만 한국은행은 고용을 물가·금융안정에 비해 간접적으로 반영하므로 강도는 보수적으로 부여한다.",
+      "rule_score": 0.4015,
+      "runs": [
+        0.35,
+        0.35,
+        0.35
+      ],
+      "source": "llm",
+      "strength": 0.35,
+      "trend": "ACCELERATING",
+      "warnings": [
+        "근거 없는 수치: 3",
+        "근거 없는 수치: 3"
+      ]
+    },
+    {
+      "abstain": false,
+      "agent": "financial",
+      "direction": "DOVISH",
+      "dispersion": 0.1,
+      "key_drivers": [
+        {
+          "feature_id": "KR_KOSPI.chg_1m",
+          "value": -9.81
+        },
+        {
+          "feature_id": "KR_HOUSING_LOAN.chg_1m",
+          "value": 1.06
+        },
+        {
+          "feature_id": "USDKRW.chg_1m",
+          "value": 1.66
+        }
+      ],
+      "prompt_version": "agents@v2",
+      "rationale": "KOSPI가 1개월간 -9.81% 급락해 자산가격발 금융불안 우려가 커진 점이 가장 뚜렷한 완화 압력이다. 다만 주택관련대출이 월중 1.06조원 늘고 주택매매가격이 전월비 0.22% 상승하는 등 가계신용·주택가격 압력이 이어지고, 원/달러도 1개월간 1.66% 상승(원화 약세)해 긴축 압력이 상쇄된다. 신용스프레드 0.678%p로 신용경색 조짐은 제한적이어서, 두 방향이 섞인 가운데 주가 급락 쪽에 무게를 두되 강도는 낮게 판단한다.",
+      "rule_score": 0.3408,
+      "runs": [
+        -0.45,
+        -0.45,
+        -0.35
+      ],
+      "source": "llm",
+      "strength": 0.45,
+      "trend": "ACCELERATING",
+      "warnings": []
+    },
+    {
+      "abstain": false,
+      "agent": "global",
+      "direction": "HAWKISH",
+      "dispersion": 0.45,
+      "key_drivers": [
+        {
+          "feature_id": "KR_US.policy_gap",
+          "value": -1.0
+        },
+        {
+          "feature_id": "FED_UPPER.level",
+          "value": 4.0
+        },
+        {
+          "feature_id": "DXY_BROAD.chg_1m",
+          "value": 1.86
+        },
+        {
+          "feature_id": "WTI.chg_1m",
+          "value": -17.26
+        },
+        {
+          "feature_id": "VIX.level",
+          "value": 26.62
+        }
+      ],
+      "prompt_version": "agents@v2",
+      "rationale": "미 연준 정책금리 상단이 4.0%로 유지되고 한미 금리 격차가 -1.0%p 역전 상태이며 달러지수가 1.86% 상승해 원화 약세·자본유출 압력이 남아 있는 점은 매파적 요인이다. 다만 WTI가 -17.26% 급락하고 미 국채 금리가 소폭 하락했으며 VIX가 26.62(최고 35.89)로 치솟아 글로벌 위험회피가 확대된 만큼 긴축 압력은 상쇄되고 있다. 한국은행이 연준을 기계적으로 추종하지 않는 점을 감안하면 매파적 강도는 제한적으로 판단한다.",
+      "rule_score": -0.1388,
+      "runs": [
+        0.0,
+        0.45,
+        0.45
+      ],
+      "source": "llm",
+      "strength": 0.45,
+      "trend": "DECELERATING",
+      "warnings": [
+        "근거 없는 수치: 3"
+      ]
+    },
+    {
+      "abstain": false,
+      "agent": "centralbank",
+      "direction": "HAWKISH",
+      "key_drivers": [
+        {
+          "feature_id": "KR_MSB1Y.spread_vs_base",
+          "value": 0.545
+        },
+        {
+          "feature_id": "KR_CD91.spread_vs_base",
+          "value": 0.39
+        },
+        {
+          "feature_id": "KR_BASE_RATE.chg_3m",
+          "value": 0.25
+        }
+      ],
+      "prompt_version": "rules@v1",
+      "rationale": "규칙 기반 점수 +0.84 (가장 큰 요인: KR_MSB1Y.spread_vs_base)",
+      "score": 0.842,
+      "source": "rules",
+      "strength": 0.842,
+      "trend": "STABLE",
+      "warnings": [
+        "LLM 결측 -> 규칙 기반 신호로 대체",
+        "근거 없는 수치: 12",
+        "근거 없는 수치: 91",
+        "유효 실행 0/3"
+      ]
+    }
+  ],
+  "created_at": "2026-11-25T02:39:07Z",
+  "crisis_conditions": {
+    "short_spread_z_ge_2_5": false,
+    "usdkrw_daily_move_ge_2pct_last_5d": false,
+    "vix_ge_30_last_5d": true
+  },
+  "crisis_prob": 0.2,
+  "data_source": "live",
+  "forecast_id": "fc_BOK_20261126_asof_20261125",
+  "horizon": "NEXT_MEETING",
+  "inputs": {
+    "documents": [
+      {
+        "date": "2026-10-22",
+        "id": "BOK_STMT_20261022",
+        "sha256": "sha256:d1f879c496e5ee0d9c6d11e79bdf4674bae99796ed5c27fa171e7c872dc2562f",
+        "source_url": "https://www.bok.or.kr/fileSrc/portal/a371bacfa6d14a20948d8d1c8629a246/2/63825cd41ebb47d38ca99a4566eeb2cd.pdf"
+      }
+    ],
+    "features": {
+      "centralbank": [
+        {
+          "as_of": "2026-11-22",
+          "id": "KR_BASE_RATE.level",
+          "label": "한국은행 기준금리",
+          "unit": "%",
+          "value": 3.0
+        },
+        {
+          "as_of": "2026-11-22",
+          "id": "KR_BASE_RATE.chg_3m",
+          "label": "기준금리 3개월 전 대비 변화",
+          "unit": "%p",
+          "value": 0.25
+        },
+        {
+          "as_of": "2026-11-22",
+          "id": "KR_BASE_RATE.chg_12m",
+          "label": "기준금리 12개월 전 대비 변화",
+          "unit": "%p",
+          "value": 0.5
+        },
+        {
+          "as_of": "2026-11-24",
+          "id": "KR_CD91.spread_vs_base",
+          "label": "CD 91일 − 기준금리 스프레드",
+          "unit": "%p",
+          "value": 0.39
+        },
+        {
+          "as_of": "2026-11-24",
+          "id": "KR_CD91.spread_z_1y",
+          "label": "CD 91일 스프레드 1년 Z-score",
+          "unit": "σ",
+          "value": 1.28
+        },
+        {
+          "as_of": "2026-11-24",
+          "id": "KR_MSB1Y.spread_vs_base",
+          "label": "통안증권 1년 − 기준금리 스프레드",
+          "unit": "%p",
+          "value": 0.545
+        },
+        {
+          "as_of": "2026-11-24",
+          "id": "KR_MSB1Y.spread_chg_1m",
+          "label": "통안증권 1년 스프레드의 1개월 변화",
+          "unit": "%p",
+          "value": -0.023
+        }
+      ],
+      "financial": [
+        {
+          "as_of": "2026-11-24",
+          "id": "USDKRW.level",
+          "label": "원/달러 환율(상승=원화 약세)",
+          "unit": "원",
+          "value": 1346.6
+        },
+        {
+          "as_of": "2026-11-24",
+          "id": "USDKRW.chg_1m",
+          "label": "원/달러 환율(상승=원화 약세) 1개월 변화율",
+          "unit": "%",
+          "value": 1.66
+        },
+        {
+          "as_of": "2026-11-24",
+          "id": "USDKRW.max_daily_move_5d",
+          "label": "원/달러 최근 5영업일 최대 일간 변동률(절대값)",
+          "unit": "%",
+          "value": 0.7
+        },
+        {
+          "as_of": "2026-11-24",
+          "id": "USDKRW.z_1y",
+          "label": "원/달러 1년 Z-score",
+          "unit": "σ",
+          "value": -1.56
+        },
+        {
+          "as_of": "2026-09",
+          "id": "KR_HOUSING_LOAN.yoy",
+          "label": "예금은행 주택관련대출 전년동기비",
+          "unit": "%",
+          "value": 2.72
+        },
+        {
+          "as_of": "2026-09",
+          "id": "KR_HOUSING_LOAN.chg_1m",
+          "label": "예금은행 주택관련대출 전월 대비 증감",
+          "unit": "조원",
+          "value": 1.06
+        },
+        {
+          "as_of": "2026-10",
+          "id": "KR_HOUSE_PRICE.yoy",
+          "label": "주택매매가격지수 전년동기비",
+          "unit": "%",
+          "value": 3.22
+        },
+        {
+          "as_of": "2026-10",
+          "id": "KR_HOUSE_PRICE.mom",
+          "label": "주택매매가격지수 전월비",
+          "unit": "%",
+          "value": 0.22
+        },
+        {
+          "as_of": "2026-11-24",
+          "id": "KR_KTB3Y.spread_vs_base",
+          "label": "국고채 3년 − 기준금리 스프레드",
+          "unit": "%p",
+          "value": 0.64
+        },
+        {
+          "as_of": "2026-11-24",
+          "id": "KR_CREDIT_SPREAD.level",
+          "label": "회사채(AA-) 3년 − 국고채 3년 신용스프레드",
+          "unit": "%p",
+          "value": 0.678
+        },
+        {
+          "as_of": "2026-11-24",
+          "id": "KR_KOSPI.chg_1m",
+          "label": "KOSPI 1개월 변화율",
+          "unit": "%",
+          "value": -9.81
+        }
+      ],
+      "global": [
+        {
+          "as_of": "2026-11-24",
+          "id": "FED_UPPER.level",
+          "label": "미 연준 정책금리 상단",
+          "unit": "%",
+          "value": 4.0
+        },
+        {
+          "as_of": "2026-11-24",
+          "id": "FED_UPPER.chg_3m",
+          "label": "미 연준 정책금리 3개월 변화",
+          "unit": "%p",
+          "value": 0.25
+        },
+        {
+          "as_of": "2026-11-22",
+          "id": "KR_US.policy_gap",
+          "label": "한국 기준금리 − 미 정책금리 상단",
+          "unit": "%p",
+          "value": -1.0
+        },
+        {
+          "as_of": "2026-11-23",
+          "id": "UST2Y.level",
+          "label": "미 국채 2년 금리",
+          "unit": "%",
+          "value": 4.63
+        },
+        {
+          "as_of": "2026-11-23",
+          "id": "UST2Y.chg_1m",
+          "label": "미 국채 2년 금리 1개월 변화",
+          "unit": "%p",
+          "value": -0.06
+        },
+        {
+          "as_of": "2026-11-23",
+          "id": "UST10Y.level",
+          "label": "미 국채 10년 금리",
+          "unit": "%",
+          "value": 4.92
+        },
+        {
+          "as_of": "2026-11-23",
+          "id": "UST10Y.chg_1m",
+          "label": "미 국채 10년 금리 1개월 변화",
+          "unit": "%p",
+          "value": -0.08
+        },
+        {
+          "as_of": "2026-11-20",
+          "id": "DXY_BROAD.level",
+          "label": "달러지수(광의)",
+          "unit": "지수",
+          "value": 123.6
+        },
+        {
+          "as_of": "2026-11-20",
+          "id": "DXY_BROAD.chg_1m",
+          "label": "달러지수(광의) 1개월 변화율",
+          "unit": "%",
+          "value": 1.86
+        },
+        {
+          "as_of": "2026-11-17",
+          "id": "WTI.level",
+          "label": "WTI 유가",
+          "unit": "달러/배럴",
+          "value": 89.53
+        },
+        {
+          "as_of": "2026-11-17",
+          "id": "WTI.chg_1m",
+          "label": "WTI 유가 1개월 변화율",
+          "unit": "%",
+          "value": -17.26
+        },
+        {
+          "as_of": "2026-11-23",
+          "id": "VIX.level",
+          "label": "VIX 변동성지수",
+          "unit": "지수",
+          "value": 26.62
+        },
+        {
+          "as_of": "2026-11-23",
+          "id": "VIX.max_5d",
+          "label": "VIX 최근 5거래일 최고",
+          "unit": "지수",
+          "value": 35.89
+        },
+        {
+          "as_of": "2026-11-23",
+          "id": "VIX.z_1y",
+          "label": "VIX 1년 Z-score",
+          "unit": "σ",
+          "value": 2.31
+        },
+        {
+          "as_of": "2026-11-23",
+          "id": "US_HY_SPREAD.level",
+          "label": "미 하이일드 스프레드",
+          "unit": "%p",
+          "value": 3.63
+        },
+        {
+          "as_of": "2026-10",
+          "id": "US_UNRATE.level",
+          "label": "미 실업률",
+          "unit": "%",
+          "value": 4.1
+        }
+      ],
+      "growth": [
+        {
+          "as_of": "2026Q3",
+          "id": "KR_GDP_QOQ.level",
+          "label": "실질 GDP 전기비(계절조정)",
+          "unit": "%",
+          "value": 1.0
+        },
+        {
+          "as_of": "2026Q3",
+          "id": "KR_GDP_YOY.level",
+          "label": "실질 GDP 전년동기비",
+          "unit": "%",
+          "value": 3.4
+        },
+        {
+          "as_of": "2026-09",
+          "id": "KR_EXPORTS.yoy",
+          "label": "수출금액 전년동기비",
+          "unit": "%",
+          "value": 83.68
+        },
+        {
+          "as_of": "2026-09",
+          "id": "KR_EXPORTS.yoy_3m_avg",
+          "label": "수출금액 전년동기비 3개월 평균",
+          "unit": "%",
+          "value": 71.97
+        },
+        {
+          "as_of": "2026-09",
+          "id": "KR_IP.yoy",
+          "label": "전산업생산(계절조정) 전년동기비",
+          "unit": "%",
+          "value": 4.96
+        },
+        {
+          "as_of": "2026-09",
+          "id": "KR_RETAIL.yoy",
+          "label": "소매판매(계절조정) 전년동기비",
+          "unit": "%",
+          "value": 1.94
+        },
+        {
+          "as_of": "2026-11",
+          "id": "KR_CCSI.level",
+          "label": "소비자심리지수(100=장기평균)",
+          "unit": "지수",
+          "value": 103.1
+        },
+        {
+          "as_of": "2026-11",
+          "id": "KR_CCSI.chg_1m",
+          "label": "소비자심리지수 전월 대비 변화",
+          "unit": "p",
+          "value": -2.3
+        }
+      ],
+      "inflation": [
+        {
+          "as_of": "2026-10",
+          "id": "KR_CPI.yoy",
+          "label": "소비자물가 전년동기비",
+          "unit": "%",
+          "value": 2.82
+        },
+        {
+          "as_of": "2026-10",
+          "id": "KR_CPI.mom",
+          "label": "소비자물가 전월비",
+          "unit": "%",
+          "value": 0.25
+        },
+        {
+          "as_of": "2026-09",
+          "id": "KR_CPI.yoy_prev",
+          "label": "소비자물가 전년동기비(전월)",
+          "unit": "%",
+          "value": 2.88
+        },
+        {
+          "as_of": "2026-10",
+          "id": "KR_CPI.yoy_chg_3m",
+          "label": "소비자물가 상승률의 3개월 전 대비 변화",
+          "unit": "%p",
+          "value": 0.03
+        },
+        {
+          "as_of": "2026-10",
+          "id": "KR_CPI.target_gap",
+          "label": "물가목표(2%) 대비 갭",
+          "unit": "%p",
+          "value": 0.82
+        },
+        {
+          "as_of": "2026-10",
+          "id": "KR_CORE_CPI.yoy",
+          "label": "근원물가(식료품·에너지 제외) 전년동기비",
+          "unit": "%",
+          "value": 2.8
+        },
+        {
+          "as_of": "2026-09",
+          "id": "KR_CORE_CPI.yoy_prev",
+          "label": "근원물가 전년동기비(전월)",
+          "unit": "%",
+          "value": 2.8
+        },
+        {
+          "as_of": "2026-10",
+          "id": "KR_IMPORT_PRICE.yoy",
+          "label": "수입물가(원화 기준) 전년동기비",
+          "unit": "%",
+          "value": 13.51
+        },
+        {
+          "as_of": "2026-11",
+          "id": "KR_INFL_OUTLOOK_CSI.level",
+          "label": "물가수준전망 CSI(100 초과=상승 전망 우세)",
+          "unit": "지수",
+          "value": 149.0
+        },
+        {
+          "as_of": "2026-11",
+          "id": "KR_INFL_OUTLOOK_CSI.chg_3m",
+          "label": "물가수준전망 CSI 3개월 변화",
+          "unit": "p",
+          "value": 0.0
+        }
+      ],
+      "labor": [
+        {
+          "as_of": "2026-10",
+          "id": "KR_UNEMP_SA.level",
+          "label": "실업률(계절조정)",
+          "unit": "%",
+          "value": 2.5
+        },
+        {
+          "as_of": "2026-10",
+          "id": "KR_UNEMP_SA.chg_3m",
+          "label": "실업률(계절조정) 3개월 변화",
+          "unit": "%p",
+          "value": -0.3
+        },
+        {
+          "as_of": "2026-10",
+          "id": "KR_UNEMP.chg_1y",
+          "label": "실업률 전년동월 대비 변화",
+          "unit": "%p",
+          "value": -0.2
+        },
+        {
+          "as_of": "2026-10",
+          "id": "KR_EMPLOYED.chg_1y",
+          "label": "취업자 수 전년동월 대비 증감",
+          "unit": "천명",
+          "value": 139.0
+        }
+      ]
+    },
+    "inputs": {
+      "DXY_BROAD": {
+        "n": 1722,
+        "period": "2026-11-20",
+        "source": "fred:revised_fallback",
+        "vintage": "2026-11-23"
+      },
+      "FED_UPPER": {
+        "n": 2520,
+        "period": "2026-11-24",
+        "source": "fred:revised_fallback",
+        "vintage": "2026-11-24"
+      },
+      "KR_BASE_RATE": {
+        "n": 2518,
+        "period": "2026-11-22",
+        "source": "ecos:revised_fallback",
+        "vintage": "2026-11-22"
+      },
+      "KR_CCSI": {
+        "n": 102,
+        "period": "2026-11",
+        "source": "ecos:revised_fallback",
+        "vintage": "2026-11-25"
+      },
+      "KR_CD91": {
+        "n": 1698,
+        "period": "2026-11-24",
+        "source": "ecos:revised_fallback",
+        "vintage": "2026-11-25"
+      },
+      "KR_CORE_CPI": {
+        "n": 101,
+        "period": "2026-10",
+        "source": "ecos:revised_fallback",
+        "vintage": "2026-11-05"
+      },
+      "KR_CORP_AA3Y": {
+        "n": 1698,
+        "period": "2026-11-24",
+        "source": "ecos:revised_fallback",
+        "vintage": "2026-11-25"
+      },
+      "KR_CPI": {
+        "n": 101,
+        "period": "2026-10",
+        "source": "ecos:revised_fallback",
+        "vintage": "2026-11-05"
+      },
+      "KR_EMPLOYED": {
+        "n": 101,
+        "period": "2026-10",
+        "source": "ecos:revised_fallback",
+        "vintage": "2026-11-14"
+      },
+      "KR_EXPORTS": {
+        "n": 100,
+        "period": "2026-09",
+        "source": "ecos:revised_fallback",
+        "vintage": "2026-10-16"
+      },
+      "KR_GDP_QOQ": {
+        "n": 34,
+        "period": "2026Q3",
+        "source": "ecos:revised_fallback",
+        "vintage": "2026-10-26"
+      },
+      "KR_GDP_YOY": {
+        "n": 34,
+        "period": "2026Q3",
+        "source": "ecos:revised_fallback",
+        "vintage": "2026-10-26"
+      },
+      "KR_HOUSE_PRICE": {
+        "n": 101,
+        "period": "2026-10",
+        "source": "ecos:revised_fallback",
+        "vintage": "2026-11-20"
+      },
+      "KR_HOUSING_LOAN": {
+        "n": 100,
+        "period": "2026-09",
+        "source": "ecos:revised_fallback",
+        "vintage": "2026-11-14"
+      },
+      "KR_IMPORT_PRICE": {
+        "n": 101,
+        "period": "2026-10",
+        "source": "ecos:revised_fallback",
+        "vintage": "2026-11-15"
+      },
+      "KR_INFL_OUTLOOK_CSI": {
+        "n": 102,
+        "period": "2026-11",
+        "source": "ecos:revised_fallback",
+        "vintage": "2026-11-25"
+      },
+      "KR_IP": {
+        "n": 100,
+        "period": "2026-09",
+        "source": "ecos:revised_fallback",
+        "vintage": "2026-10-31"
+      },
+      "KR_KOSPI": {
+        "n": 1692,
+        "period": "2026-11-24",
+        "source": "ecos:revised_fallback",
+        "vintage": "2026-11-24"
+      },
+      "KR_KTB3Y": {
+        "n": 1698,
+        "period": "2026-11-24",
+        "source": "ecos:revised_fallback",
+        "vintage": "2026-11-25"
+      },
+      "KR_MSB1Y": {
+        "n": 1698,
+        "period": "2026-11-24",
+        "source": "ecos:revised_fallback",
+        "vintage": "2026-11-25"
+      },
+      "KR_RETAIL": {
+        "n": 100,
+        "period": "2026-09",
+        "source": "ecos:revised_fallback",
+        "vintage": "2026-10-31"
+      },
+      "KR_UNEMP": {
+        "n": 101,
+        "period": "2026-10",
+        "source": "ecos:revised_fallback",
+        "vintage": "2026-11-14"
+      },
+      "KR_UNEMP_SA": {
+        "n": 101,
+        "period": "2026-10",
+        "source": "ecos:revised_fallback",
+        "vintage": "2026-11-14"
+      },
+      "USDKRW": {
+        "n": 1698,
+        "period": "2026-11-24",
+        "source": "ecos:revised_fallback",
+        "vintage": "2026-11-24"
+      },
+      "UST10Y": {
+        "n": 1724,
+        "period": "2026-11-23",
+        "source": "fred:revised_fallback",
+        "vintage": "2026-11-24"
+      },
+      "UST2Y": {
+        "n": 1724,
+        "period": "2026-11-23",
+        "source": "fred:revised_fallback",
+        "vintage": "2026-11-24"
+      },
+      "US_CPI": {
+        "n": 100,
+        "period": "2026-10",
+        "source": "fred:revised_fallback",
+        "vintage": "2026-11-13"
+      },
+      "US_HY_SPREAD": {
+        "n": 784,
+        "period": "2026-11-23",
+        "source": "fred:revised_fallback",
+        "vintage": "2026-11-24"
+      },
+      "US_UNRATE": {
+        "n": 100,
+        "period": "2026-10",
+        "source": "fred:revised_fallback",
+        "vintage": "2026-11-06"
+      },
+      "VIX": {
+        "n": 1766,
+        "period": "2026-11-23",
+        "source": "fred:revised_fallback",
+        "vintage": "2026-11-24"
+      },
+      "WTI": {
+        "n": 1721,
+        "period": "2026-11-17",
+        "source": "fred:revised_fallback",
+        "vintage": "2026-11-20"
+      }
+    }
+  },
+  "inputs_hash": "sha256:af0e68cac8e855eaf3d3817325f0307b999e97686e0f7ed2d0ff339adb1770b6",
+  "inputs_vintage": "2026-11-25",
+  "llm_model": "claude-fable-5-1",
+  "meeting_date": "2026-11-26",
+  "model_params": {
+    "beta": 10.402191,
+    "temperature": 1.0411,
+    "theta_cut": -2.177558,
+    "theta_hold": 4.474834,
+    "weights": {
+      "centralbank": 0.15,
+      "financial": 0.2,
+      "global": 0.1,
+      "growth": 0.15,
+      "inflation": 0.25,
+      "labor": 0.15
+    }
+  },
+  "model_version": "ord_logit@loo-n47",
+  "payload_hash": "sha256:a91a44f17c07cf895b27113d9f0fe6cae94a6d5dd47cec894c91b5460464b561",
+  "pressure_index": 0.3968,
+  "probs": {
+    "cut": 0.0023,
+    "hike": 0.4174,
+    "hold": 0.5803
+  },
+  "prompt_version": "agents@v2",
+  "rules_version": "rules@v1",
+  "run_id": "run_BOK_20261125",
+  "scenarios": {
+    "BASE": 0.4642,
+    "CRISIS": 0.2,
+    "DOVISH": 0.0019,
+    "HAWKISH": 0.3339
+  },
+  "schema_version": "2.1",
+  "signal_quality": 1.0,
+  "signal_source": "mixed",
+  "target": "BOK_RATE",
+  "temperature": 1.0411,
+  "warnings": []
+}
