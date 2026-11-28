@@ -41,7 +41,7 @@ n8n (매시 7분) ── GET /v1/health ── 상태·신선도 확인
 
 ## 남은 일과 한계
 
-1. **비밀값(2026-11-29 02:26 전달 완료)**: 로컬 `.env`를 VM에 복사했다. LLM 경로(`signal_source: llm`)와 Google 검색 그라운딩(`grounding_status: ok`)이 동작한다. 그라운딩 값은 `.env`의 `VERTEX_GROUNDING_BRIDGE_URL`·`INTERNAL_GROUNDING_SECRET`을 `/etc/macro/macro.env`의 `MACRO_GROUNDING_URL`·`MACRO_GROUNDING_SECRET`으로 옮겨 연결했다. 남은 점: `.env`에 ECOS·FRED 키가 없어 ECOS는 샘플 키로 수집한다. 또 VM에 필요 없는 다른 도구의 키도 함께 복사돼 있어 정리가 필요하다.
+1. **비밀값(2026-11-29 02:26 전달 완료)**: 로컬 `.env`를 VM에 복사했다. LLM 경로(`signal_source: llm`)와 Google 검색 그라운딩(`grounding_status: ok`)이 동작한다. 그라운딩 값은 `.env`의 `VERTEX_GROUNDING_BRIDGE_URL`·`INTERNAL_GROUNDING_SECRET`을 `/etc/macro/macro.env`의 `MACRO_GROUNDING_URL`·`MACRO_GROUNDING_SECRET`으로 옮겨 연결했다. VM의 `.env`에는 서버가 쓰는 LLM 관련 3개 값만 남기고 다른 도구의 키 32개는 지웠다. 남은 점: ECOS·FRED 키가 없어 ECOS는 샘플 키로 수집한다.
 2. **경보 채널**: n8n 감시는 실패를 기록만 한다. Discord·메일 등 알림 채널을 정하면 실패 분기에 노드를 추가한다.
 3. **백업 위치**: 같은 VM 디스크에 보관한다. 디스크가 사라지면 백업도 사라진다. 객체 스토리지는 유료라 넣지 않았다.
 4. **sslip.io 의존**: 무료 외부 DNS 서비스에 의존한다. 서비스가 멈추면 주소 해석이 안 된다. 그때는 도메인을 붙이거나 Cloudflare Tunnel로 옮긴다.
