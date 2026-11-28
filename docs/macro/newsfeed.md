@@ -92,7 +92,8 @@ python -m macro.newsfeed --meeting-date 2026-11-26
 | --- | --- |
 | `GET /v1/dashboard/KR` | 위 키가 포함된 화면 묶음 |
 | `GET /v1/news?days=30` | 날짜별 뉴스(`days` 1~90) |
-| `POST /v1/refresh` | 수집 → 회의 일정 → 뉴스 → 예측을 다시 돌리고 화면 묶음 + `refresh{refreshed, reason, retryAfterSec, servedAt}` |
+| `POST /v1/refresh` | 수집 → 회의 일정 → 뉴스 → 예측을 다시 돌리게 하고 화면 묶음 + `refresh{refreshed, reason, running, retryAfterSec, servedAt}` |
+| `GET /v1/refresh/status` | 백그라운드 실행 상태 `{running, lastReason, finishedAt, retryAfterSec}` |
 
 `/v1/refresh`의 동작:
 
@@ -101,6 +102,9 @@ python -m macro.newsfeed --meeting-date 2026-11-26
 - 실행기가 없으면 `reason: runner_unavailable`.
 - 하루에 예측은 한 건만 저장되지만, 응답은 방금 계산한 결과로 만든다. 그래서 같은 날 다시 눌러도 시세가 바뀌었으면 수치가 바뀐다.
 - 오류 응답에 예외 메시지를 넣지 않는다.
+- **백그라운드 실행(2026-11-29)**: 운영(`create_app(spawn=...)`)에서는 실행을 스레드로 넘기고 바로 답한다(`reason: started`, `running: true`, 화면 묶음은 저장된 최신 결과). 도는 중에 또 오면 새로 시작하지 않는다(`reason: running`). 화면은 `GET /v1/refresh/status`가 `running: false`가 되면 `POST /v1/refresh`를 다시 불러 방금 결과를 받는다(간격 안이라 다시 돌지 않는다). 전체 실행이 LLM 경로에서 4분을 넘겨, 요청 하나로 기다리던 화면이 시간 초과로 끊기던 문제를 고친 것이다.
+- `spawn`을 주지 않으면(테스트 기본값) 끝날 때까지 기다렸다가 `reason: ok|run_failed`로 답한다.
+- **동시 호출**: `pipeline.run(..., workers=6)`은 에이전트 6개의 LLM 호출을 스레드로 동시에 보낸다. 에이전트끼리 입력이 독립이라 결과와 순서는 순차 실행과 같다. 실제 전체 실행이 258초에서 약 90~110초로 줄었다. 기본값은 `workers=1`(순차)이다.
 
 ## 테스트
 
