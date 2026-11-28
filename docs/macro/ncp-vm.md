@@ -1,57 +1,69 @@
-# NCP VM 연동 상태 (2026-11-28)
+# NCP VM 운영 배포 (2026-11-29)
 
 ## 기능(What)
 
-네이버 클라우드 VM(`naver-vm`)에서 백엔드가 실제로 도는지 확인한 결과와, 운영 배포까지 남은 일을 정리한다.
+네이버 클라우드 VM(`naver-vm`)에서 백엔드 API를 상시 실행하고, 무료 HTTPS 주소로 웹(Vercel)과 연결한 구성이다. 하루 한 번 수집·예측·백업이 자동으로 돌고, n8n이 매시간 상태를 감시한다. 비용은 0원이다.
 
 ## 왜 필요한지(Why)
 
-웹의 "지금 새로 조회" 버튼, 질의응답, 일일 자동 갱신은 모두 수집기가 도는 서버가 있어야 동작한다. 지금 운영 사이트는 정적 스냅샷만 읽는다.
+웹의 "지금 새로 조회" 버튼, 질의응답, 일일 자동 갱신은 수집기가 도는 서버가 있어야 동작한다. 이전에는 운영 사이트가 사람이 내보낸 정적 스냅샷만 읽었다.
+
+## 구성
+
+```
+브라우저 ──HTTPS──> Caddy(:443, VM) ──> uvicorn macro.api (127.0.0.1:8000)
+                                              │
+cron 07:30 ── macro-daily.sh ── POST /v1/hooks/run ─┘ + SQLite 백업
+n8n (매시 7분) ── GET /v1/health ── 상태·신선도 확인
+```
+
+| 항목 | 값 |
+| --- | --- |
+| API 주소 | `https://211-233-203-16.sslip.io` (`/v1/health`, `/v1/dashboard/KR`, `/v1/refresh` 등) |
+| 인증서 | Caddy가 Let's Encrypt에서 자동 발급·갱신. VM의 80 포트를 다른 서비스가 써서 443 포트(TLS-ALPN) 방식만 쓴다 |
+| 무료 주소 | `sslip.io`: 주소 안의 IP로 그대로 해석되는 무료 DNS. 도메인을 사지 않아도 인증서를 받을 수 있다 |
+| 서비스 | `macro-api.service`, `caddy.service` (systemd, 부팅 시 자동 시작, 실패 시 5초 뒤 재시작) |
+| 설정 파일 | `/etc/caddy/Caddyfile`, `/etc/macro/macro.env`(권한 600: CORS 허용 출처, 새로 조회 간격, 실행 훅 시크릿) |
+| 비밀값 | `/root/workspace/macro-intelligence/.env`(권한 600). uvicorn `--env-file`로 읽는다. `macro.env`에 같은 이름이 있으면 `macro.env`가 우선한다 |
+| 일일 실행 | `crontab` `30 7 * * *` → `/usr/local/bin/macro-daily.sh`: 실행 훅 호출, DB 백업(`/root/backups/macro/`, 14일 보관), 로그 `/var/log/macro-daily.log` |
+| 감시 | n8n 워크플로 "Macro Intelligence - API heartbeat"(정의: `macro/ops/n8n_heartbeat.json`). 상태가 `ok`가 아니거나 최신 vintage가 2.5일보다 오래되면 실행이 실패로 기록된다 |
+| 웹 연결 | Vercel 환경변수 `VITE_API_BASE`(Production). 서버에 실패하면 웹은 정적 스냅샷으로 넘어간다 |
+| 접속 IP | uvicorn `--proxy-headers --forwarded-allow-ips 127.0.0.1`. Caddy 뒤에서도 요청 제한이 사용자 IP별로 걸린다 |
 
 ## 확인한 것 (Output)
 
-| 항목 | 결과 |
-| --- | --- |
-| 접속 | `ssh naver-vm` 정상. Git Bash의 ssh는 별칭을 찾지 못해 `C:\Windows\System32\OpenSSH\ssh.exe`를 쓴다 |
-| 환경 | Rocky Linux 8.8, Python 3.11.2, Docker, Git. 디스크 93GB 여유, 메모리 13GB 여유 |
-| 코드 위치 | `/root/workspace/macro-intelligence/` (`macro/`, `data/macro.sqlite3`, `data/backtest/`, `.venv/`) |
-| 테스트 | VM에서 `pytest` 458건 통과 |
-| API 기동 | `uvicorn macro.api:app`을 `127.0.0.1:8000`에 띄워 `/v1/health`(`status: ok`), `/v1/dashboard/KR` 응답 확인 후 종료 |
-| 이미 쓰는 포트 | 80(다른 서비스), 3000(웹 터미널 `ttyd`), 22 |
+- 외부에서 `/v1/health` 200, 인증서 발급 로그 확인.
+- CORS: 운영 사이트 출처에만 `Access-Control-Allow-Origin`이 붙고, 다른 출처에는 붙지 않는다.
+- `POST /v1/refresh`: 외부에서 수집·예측 재실행 성공(키 없을 때 약 143초, 이후 22초).
+- `macro-daily.sh` 수동 실행: 예측 생성, 백업 파일 생성.
+- n8n 워크플로 생성·활성화(API 응답 `active: true`). 첫 실행 결과는 다음 정시 이후에 n8n 실행 목록에서 확인한다.
+- 운영 사이트 번들에 API 주소 포함, 운영 대상 E2E 7건 통과.
 
-- `.env`와 API 키는 VM에 올리지 않았다. 그래서 VM에서는 아직 수집(ECOS 키 필요)과 LLM 경로가 돌지 않는다.
-- API는 외부에 열지 않았고, 상시 실행으로 등록하지도 않았다.
+## 남은 일과 한계
 
-## 남은 일
+1. **비밀값 전달(사용자 작업)**: VM의 `.env`가 비어 있다. 그래서 ECOS는 샘플 키로 느리게 수집하고, LLM 경로와 Google 검색 그라운딩(`MACRO_GROUNDING_URL`, `MACRO_GROUNDING_SECRET`)이 꺼져 있다. 로컬 `.env`를 복사한 뒤 `systemctl restart macro-api`.
+2. **경보 채널**: n8n 감시는 실패를 기록만 한다. Discord·메일 등 알림 채널을 정하면 실패 분기에 노드를 추가한다.
+3. **백업 위치**: 같은 VM 디스크에 보관한다. 디스크가 사라지면 백업도 사라진다. 객체 스토리지는 유료라 넣지 않았다.
+4. **sslip.io 의존**: 무료 외부 DNS 서비스에 의존한다. 서비스가 멈추면 주소 해석이 안 된다. 그때는 도메인을 붙이거나 Cloudflare Tunnel로 옮긴다.
+5. **Grafana·Superset**: 두 도구 모두 이 API(HTTP JSON)를 직접 읽을 데이터소스가 없다. 연결하려면 VM에 Prometheus 또는 Postgres를 추가해야 한다(미결정).
 
-1. **비밀값 전달**: ECOS·FRED·LLM 키를 VM의 환경 파일(권한 600)에 둔다. 저장소에는 넣지 않는다.
-2. **상시 실행**: `systemd` 서비스로 등록한다(재부팅 후 자동 시작, 로그 보관).
-3. **HTTPS**: 웹(Vercel)은 `https`라서 `http` API를 직접 부를 수 없다. 둘 중 하나가 필요하다.
-   - 도메인 + 인증서(예: Caddy 또는 Nginx + Let's Encrypt). 80 포트를 다른 서비스가 쓰고 있어 조정이 필요하다.
-   - Vercel 함수가 VM으로 중계(지금의 `api/grounding.ts`와 같은 방식). 도메인 없이 가능하지만 VM 포트 하나를 ACG에서 Vercel 쪽으로 열어야 한다.
-4. **ACG(방화벽)**: 필요한 포트만 연다.
-5. **웹 연결**: Vercel 환경변수 `VITE_API_BASE`, 서버의 `MACRO_CORS_ORIGINS`.
-6. **일일 실행**: `cron` 또는 n8n으로 `POST /v1/hooks/run`(시크릿 필요)을 하루 한 번 부른다.
-7. **백업**: SQLite 파일을 주기적으로 객체 스토리지에 올린다.
-8. **관제**: Grafana·n8n 알림(tasks 11.4n).
+## 다시 설치할 때
 
-## "NCP에 올리고 Google 검색 그라운딩만 가져다 쓰기" 계획 점검
+1. Caddy 바이너리(GitHub 릴리스, 체크섬 확인)를 `/usr/local/bin/caddy`에 둔다.
+2. 위 표의 설정 파일과 systemd 유닛을 만들고 `systemctl enable --now macro-api caddy`.
+3. ACG 인바운드에 TCP 443이 열려 있어야 한다(이번에는 이미 열려 있었다).
 
-진행해도 된다. 지금 구조가 이미 그 형태다.
+## 그라운딩 계획 점검
 
-- 수치(금리·물가 등)는 ECOS·FRED 등에서 직접 받는다. Google에 의존하지 않는다.
-- 뉴스 목록과 전문가 설문은 뉴스 RSS에서 받는다. 그라운딩을 쓰지 않는다.
-- 그라운딩은 질의응답의 "웹 검색으로 보강"에만 쓰고, 모형 확률의 근거로 쓰지 않는다. 꺼져 있어도 나머지는 동작한다.
+"NCP에 올리고 Google 검색 그라운딩만 가져다 쓰기"는 그대로 진행할 수 있다.
 
-확인이 필요한 점:
-
-- **인증**: 지금은 Vercel 함수(`api/grounding.ts`)가 Vertex AI를 부르고, 서버는 공유 시크릿으로 그 함수를 부른다. NCP에서 Vertex를 직접 부르려면 서비스 계정 키 또는 WIF 설정이 추가로 필요하다. 지금 방식을 유지하면 추가 작업이 없다.
-- **이용 조건**: 검색 제안 위젯을 고치지 않고 보여 줘야 한다(구현됨). 그라운딩 결과를 저장·재사용할 수 있는 범위는 Google 약관을 직접 확인해야 한다. 이 문서에서는 확인하지 못했다.
-- **비용**: 그라운딩은 호출당 과금이다. 일일 상한(`MACRO_GROUNDING_DAILY`, 기본 100)이 걸려 있다. 현재 단가는 확인하지 못했다.
-- **뉴스 RSS**: Google 뉴스 RSS는 키가 필요 없지만 상업적 이용 조건이 분명하지 않다. 정식 서비스로 가면 네이버 뉴스 검색 API(키 발급 필요)로 바꾸는 것이 안전하다. `newsfeed.fetch`만 바꾸면 된다.
+- 수치는 ECOS·FRED에서, 뉴스는 RSS에서 받는다. 그라운딩은 질의응답 보강에만 쓰고 모형 확률에는 쓰지 않는다.
+- 그라운딩은 Vercel 함수(`api/grounding.ts`)가 WIF로 Vertex AI를 부르고, NCP 서버는 공유 시크릿으로 그 함수를 부른다. NCP에 GCP 키를 둘 필요가 없다.
+- 확인하지 못한 것: 그라운딩 결과의 저장 범위(Google 약관), 현재 단가. 일일 상한 `MACRO_GROUNDING_DAILY`(기본 100)가 걸려 있다.
+- Google 뉴스 RSS는 상업적 이용 조건이 분명하지 않다. 정식 서비스로 가면 네이버 뉴스 검색 API로 바꾸는 것이 안전하다.
 
 ## 관련 문서
 
 - 구조: [`../ncp-vertex-grounding-architecture.md`](../ncp-vertex-grounding-architecture.md)
 - API·환경변수: [`serving.md`](serving.md)
-- ncloud CLI 설정: [`../ncloud-cli-setup.md`](../ncloud-cli-setup.md)
+- 웹 데이터 연결: [`../macro-intelligence-demo/live-data.md`](../macro-intelligence-demo/live-data.md)
