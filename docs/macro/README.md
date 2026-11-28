@@ -10,6 +10,8 @@
 | [backtest-report.md](backtest-report.md) | 백테스트 결과(자동 생성) |
 | [serving.md](serving.md) | 6대 에이전트 v2, 일일 파이프라인, REST API, 색인, 웹용 스냅샷 |
 | [ops.md](ops.md) | 스케줄, 7대 지원 도구, 배포, 필요한 키 |
+| [guard.md](guard.md) | 입력·로그 보호(마스킹), 질의응답 일일 상한·서킷 브레이커, 웹 검색 보조, 답변 신고 |
+| [quality-plan.md](quality-plan.md) | 품질관리계획서 v1: 품질 목표·지표, 역할, 점검 주기, 데이터 명세서, 변경 관리 |
 
 아래는 tasks 0.1 "금통위 T-1 전향적 예측 스냅샷 동결"에 쓴 초기 경로다.
 

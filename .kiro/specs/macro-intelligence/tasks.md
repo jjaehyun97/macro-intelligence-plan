@@ -81,6 +81,7 @@
     - 시각 저장 규칙(UTC 저장·KST 표시)과 `schema_version` 필드를 데이터 명세서에 적는다.
     - _Requirements: 14.2, 15.1, 15.6, 27.8, 32.6, 33.1, 33.2, 33.5_
   - [ ] 1.6 품질관리계획서·데이터 명세서 v1과 자체점검표 v0 (감리 대응)
+    - **진행 상태(2026-11-25)**: `docs/macro/quality-plan.md` 작성, 자체점검표 판정 갱신(충족 5, 부분 충족 6, 진행 중 13, 미충족 5, 미흡 3, 해당 시점 아님 2). 목표값은 잠정이라 합의 필요. 카탈로그의 이용조건(`terms`)은 114개 중 3개만 기입, 품질 규칙 필드는 없음.
     - 품질 목표·지표(신선도 SLA, 결측, 교차검증 CONFLICT, Brier), 조직·역할(1인이면 역할별 책임과 검토 시점), 점검 주기를 정한다.
     - 지표 카탈로그(1.3)를 데이터 명세서로 겸하고, 이용조건·품질 규칙 필드를 추가한다.
     - `mentor/MacroIntelligence_감리_자체점검표.md`의 판정을 착수 시점 기준으로 갱신한다.
@@ -213,6 +214,8 @@
     - _Requirements: 13.2_
   - [ ] 7.3 전향적 예측(Live Track Record) 체계 및 모델 기억 누수 통제
     - **진행 상태(2026-11-25)**: `pipeline --freeze`로 회의 전 스냅샷 기록. 원격 push는 사용자 요청 시 수행.
+    - **진행 상태(2026-11-28)**: 최근 결정 배경(`meetings.statement_brief`), 뉴스 근거·전문가 설문(`macro/newsfeed.py`), `POST /v1/refresh`, 웹의 새로 조회 버튼·다음 회의 카드·뉴스 근거 탭 추가 후 운영 배포(코어 `b8ba538`, 데모 `f17d208`). NCP VM에서 테스트 458건과 API 기동 확인(`docs/macro/ncp-vm.md`). 11월 의결문 수집 완료. 평가는 `docs/project-eval-2026-11-28.md`. **남은 일**: ECOS 11-27 값 반영 후 채점 확정·48회 재적합, VM 상시 실행·HTTPS·`VITE_API_BASE` 연결(11.4n), 2027년 일정 공개 후 스냅샷 동결.
+    - **진행 상태(2026-11-27)**: 채점기 `macro/live_score.py` 추가(문서 `docs/macro/live-score.md`, 테스트 12건). 2026-11-26 회의 결과는 인상(3.00→3.25%). 잠정 채점: 1호 RPS 0.1254(적중), 2호 RPS 0.1697(빗나감), B1 0.2788. **남은 일**: ECOS에 11-27 값이 들어오면 `python -m macro.live_score` 재실행(확정), `python -m macro.meetings`로 11월 의결문 수집, `python -m macro.backtest`로 48회 재적합, 한국은행이 2027년 일정을 공개하면 다음 회의 스냅샷 동결.
     - 사전학습 컷오프 이후 구간 우선 평가 및 도래하는 금통위 사전 스냅샷 동결 기록 파이프라인.
     - _Requirements: 13.3, 13.4_
   - [x] 7.3a 기억 누수 분리 보고
@@ -236,7 +239,7 @@
     - 경보 조건 충족 시 조기경보 카드를 생성하고 `n8n.aitestbed.kr` 웹훅 워크플로우를 통해 운영자·구독 채널(Discord/Slack/Email)로 즉시 알림을 발송한다.
     - _Requirements: 9.2, 36.3_
   - [x] 8.3 핵심 REST API `/v1/...` 구현과 응답 스키마·레이트리밋 테스트
-    - **완료(2026-11-25)**: `macro/api.py`(FastAPI, 13개 경로, 레이트리밋, 실행 훅 시크릿). `POST /v1/ask`는 2026-11-25 추가(LLM 미사용 근거 기반 답변, IP당 분당 한도). `POST /v1/simulations/loan`은 미구현(웹이 자체 계산). 세션·일일 상한, 서킷 브레이커, Grounding 연동은 미구현.
+    - **완료(2026-11-25)**: `macro/api.py`(FastAPI, 13개 경로, 레이트리밋, 실행 훅 시크릿). `POST /v1/ask`는 2026-11-25 추가(LLM 미사용 근거 기반 답변, IP당 분당 한도). `POST /v1/simulations/loan`은 미구현(웹이 자체 계산). 세션·일일 상한, 서킷 브레이커, Grounding 연동, 답변 신고는 2026-11-25 추가(`macro/guard.py`, `macro/grounding.py`; 실제 브리지 호출은 미검증).
     - 구성 N에서는 API Gateway usage plan 대신 Nginx `limit_req`(IP 단위)와 FastAPI 미들웨어(세션·일일 상한, SQLite 카운터)로 `/v1/ask`의 IP·세션 한도, 질의 길이·토큰 상한, 예산 중지 전 질의 우선 차단(서킷 브레이커)을 둔다. CORS는 허용 출처 목록으로 고정한다.
     - `/v1/ask` 실패 경로: 타임아웃(통합 한계 안), 429·5xx 재시도 2회, 최종 실패 시 근거 카드 안내, 실패 호출 사용량 차감, 중복 제출 잠금. (외부 B2B 유료 API 키 발급·폐기 포털은 Post-MVP로 분리하고 MVP는 내부/헤더 키 검증만 적용).
     - _Requirements: 10.1, 12.1, 12.6, 32.1, 32.2, 32.4, 32.5, 32.6_
@@ -279,13 +282,14 @@
     - **완료(2026-11-25)**: 시뮬레이터가 `useData().scenarios`를 쓰므로 실데이터 로드 시 실제 확률이 적용된다.
     - _Requirements: 11.1~11.4_
   - [ ] 9.4 질의응답을 `/v1/ask`와 연결하고 근거 카드·AI 생성 고지·Google 검색 제안 위젯(`searchEntryPoint`) 표시
-    - **진행 상태(2026-11-25)**: `src/lib/askApi.ts`로 연결(한국·한국어·API 주소가 있을 때), 근거 카드와 자동 응답 고지 표시. Google 검색 제안 위젯(Grounding)은 미구현. API 서버가 배포돼야 실제로 쓰인다.
+    - **진행 상태(2026-11-25)**: `src/lib/askApi.ts`로 연결(한국·한국어·API 주소가 있을 때), 근거 카드와 자동 응답 고지 표시. Google 검색 제안 위젯은 2026-11-25 추가(sandbox iframe, `WebEvidence`). API 서버와 Grounding 브리지가 배포돼야 실제로 쓰이며, 실제 응답으로는 확인하지 못했다.
     - 캐시된 근거로 기본 즉시 응답(2~5초)하고, Vertex Search Grounding 결과가 쓰인 응답에는 출처 도메인·링크와 Google 검색 제안 영역을 함께 렌더링한다.
     - _Requirements: 12.1~12.6, 23.5_
   - [x] 9.5 신뢰도 검증 화면을 실제 백테스트 결과(4층 지표 RPS·BSS 및 Live 동결 이력)로 교체
     - **완료(2026-11-25)**: 신뢰도 검증 탭이 실제 백테스트 결과를 표시(`liveData.ts`, `Backtest.tsx`).
     - _Requirements: 13.2, 13.3_
-  - [ ] 9.6 E2E 테스트 (Playwright): 대시보드 → 근거 → 시뮬레이션 흐름
+  - [x] 9.6 E2E 테스트 (Playwright): 대시보드 → 근거 → 시뮬레이션 흐름
+    - **완료(2026-11-25)**: `e2e/flow.spec.ts` 6건, 로컬·운영 사이트 통과.
     - _Requirements: 10.1, 10.2_
   - [ ] 9.7 BYOK(Bring Your Own Key) 세션 보안(`sessionStorage` 기본) 전환 및 실시간 시나리오 시뮬레이션 연동
     - **진행 상태(2026-11-25)**: 저장소를 `sessionStorage`로 전환하고 예전 `localStorage` 평문 키를 삭제(`src/lib/apiKey.ts`). 실시간 시뮬레이션의 게이트웨이 호출·폴백은 기존 구현을 다시 검증하지 않았다.
@@ -333,7 +337,8 @@
     - _Requirements: 14.2_
 
 - [ ] 11. 보안·컴플라이언스 강화와 네이버 클라우드(NCP) 배포
-  - [ ] 11.1 환경변수·시크릿 격리(`.strip()` 정규화 포함)와 로그 마스킹 테스트
+  - [x] 11.1 환경변수·시크릿 격리(`.strip()` 정규화 포함)와 로그 마스킹 테스트
+    - **완료(2026-11-25)**: `macro/guard.py`(`mask`, `install_log_masking`, `env_str`, `env_int`), `tests/test_macro_guard.py`. 문서 `docs/macro/guard.md`.
     - _Requirements: 15.1, 23.6_
   - [ ] 11.2 NCP ACG(방화벽 최소 포트 80/443)·객체 스토리지 최소 권한 및 GCP 서비스 계정(`roles/aiplatform.user` 단일 권한) 점검
     - _Requirements: 15.2, 23.8_
@@ -342,7 +347,7 @@
     - 예측 생성, 모델 버전, 비식별 질의, Grounding 검색 쿼리 및 운영자 행위(승인·거부·업로드·롤백·원본 질의 열람)를 SQLite(`BEFORE UPDATE/DELETE RAISE(ABORT)`)와 Elasticsearch(`elastic_client.py`)에 동시 기록하여 무결성과 고속 검색을 함께 확보한다(보존 1년 이상, NCP Object Storage 일일 백업).
     - _Requirements: 15.5, 15.7, 33.3, 34.4, 36.2_
   - [ ] 11.4n [Must · 이번 주 D5] 네이버 클라우드(NCP) 운영 서버 배포 및 `Grafana`·`n8n` 실시간 관제·알람 구축
-    - **진행 상태(2026-11-25)**: 배포 절차 문서화(`docs/macro/ops.md`). 서버 배포는 미실행.
+    - **진행 상태(2026-11-25)**: 배포 절차 문서화(`docs/macro/ops.md`). 서버 배포는 미실행. ncloud CLI 인증은 동작하나 KR 리전에 VPC·서브넷·ACG·서버·로그인 키가 하나도 없다(생성은 과금이라 승인 대기).
     - NCP Server(Ubuntu LTS) Docker Compose(`Nginx TLS(proxy_read_timeout 90s)` + `FastAPI` + `2계층 스케줄 워커` + `SQLite WAL/FTS5` + `local_es_server.py`) 배포 및 dev/prod 경로·환경변수 완전 분리.
     - 운영 데이터 보호: 예측 이력·감사 로그 불변 트리거, NCP Object Storage(`kr.object.ncloudstorage.com`) 버전 관리 버킷 일일 증분 백업 및 복원 리허설 1회.
     - **`Grafana`(`grafana_client.py`, `https://grafana.aitestbed.kr`) 실시간 관제 타워 연동**: API Latency(P95/P99), Vertex Grounding 응답 시간·일일 쿼터 사용률, `aitestbed` 단계별 토큰·비용 패널 구성 및 2계층 알람(① 07시 Heartbeat 미완료, ② 발표 캘린더 이벤트 발화 30분 내 스냅샷 미생성)을 `n8n`·Discord 웹훅으로 연결한다.
@@ -356,6 +361,7 @@
     - 백엔드 운영자 API는 상수 시간 `timingSafeEqual` 관리자 토큰 검사를 요청마다 강제하고, 되돌리기 어려운 조작 전 영향 요약·사유 입력·재확인을 거친다("미인증/타 계정 요청 거부" 테스트 및 긴급 롤백 CLI 폴백 포함).
     - _Requirements: 12.7, 22.1, 25.5, 34.1~34.5, 36.6_
   - [ ] 11.5 보안 테스트 묶음 (인젝션, PII, 투자 권유 거절)
+    - **진행 상태(2026-11-25)**: 인젝션 탐지·PII 마스킹·투자 권유 거절·이탈 시도 감사 기록·답변 신고 큐(`POST /v1/ask/report`) 구현과 테스트 53건. 업로드 파일 검사와 관심 자산 IDOR는 대상 기능이 없어 미작성. 신고 검토 화면 없음.
     - 질의 주제 범위 제한과 이탈 시도 로그, 답변 신고·검토 큐. 업로드 파일 형식·크기·매직바이트 검사와 악성 PDF·파싱 실패 격리 테스트. 관심 자산 IDOR 거부 테스트.
     - _Requirements: 12.3, 12.4, 12.7, 15.4, 22.7, 35.2_
   - [ ] 11.6 구성별 기능 보장 회귀 테스트

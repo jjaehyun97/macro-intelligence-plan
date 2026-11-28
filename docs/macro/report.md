@@ -78,7 +78,7 @@ API로는 `GET /v1/reports/latest`와 `POST /v1/ask`가 이 모듈을 쓴다(`ma
 
 - 한국어만 지원한다.
 - 분류가 키워드 기반이라 표현이 조금만 달라도 `search`로 떨어질 수 있다.
-- 스펙의 Vertex Search Grounding 연동, 세션·일일 상한, 서킷 브레이커는 아직 없다.
+- 세션·일일 상한, 서킷 브레이커, 웹 검색 보조(Grounding), 답변 신고는 2026-11-25에 추가했다. [guard.md](guard.md) 참고.
 
 ## 테스트
 

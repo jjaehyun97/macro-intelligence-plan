@@ -1,0 +1,82 @@
+{
+  "generated_at": "2026-11-28T13:13:38Z",
+  "items": [
+    {
+      "file": "snap_BOK_20261126.json",
+      "forecast_id": "fc_BOK_NEXT_20261126",
+      "meeting_date": "2026-11-26",
+      "created_at": "2026-11-24T21:54:32Z",
+      "model_version": "prior_ord_logit@v0-uncalibrated",
+      "probs": {
+        "cut": 0.018,
+        "hold": 0.4825,
+        "hike": 0.4995
+      },
+      "top": "hike",
+      "seal_ok": true,
+      "payload_hash": "sha256:c758dbf1ba9e6ea1a35e4b9b627f87d814c20fdf3ee8d5c345406e20fcd0e52d",
+      "status": "provisional",
+      "outcome": {
+        "label": "hike",
+        "change_bp": 25,
+        "rate_before": 3.0,
+        "rate_after": 3.25
+      },
+      "hit": true,
+      "prob_of_outcome": 0.4995,
+      "rps": 0.1254,
+      "brier": 0.4836,
+      "log_loss": 0.6941,
+      "b1": {
+        "probs": {
+          "cut": 0.1,
+          "hold": 0.64,
+          "hike": 0.26
+        },
+        "rps": 0.2788,
+        "brier": 0.9672,
+        "log_loss": 1.3471
+      }
+    },
+    {
+      "file": "snap_BOK_20261126_asof_20261125.json",
+      "forecast_id": "fc_BOK_20261126_asof_20261125",
+      "meeting_date": "2026-11-26",
+      "created_at": "2026-11-25T02:39:07Z",
+      "model_version": "ord_logit@loo-n47",
+      "probs": {
+        "cut": 0.0023,
+        "hold": 0.5803,
+        "hike": 0.4174
+      },
+      "top": "hold",
+      "seal_ok": true,
+      "payload_hash": "sha256:a91a44f17c07cf895b27113d9f0fe6cae94a6d5dd47cec894c91b5460464b561",
+      "status": "provisional",
+      "outcome": {
+        "label": "hike",
+        "change_bp": 25,
+        "rate_before": 3.0,
+        "rate_after": 3.25
+      },
+      "hit": false,
+      "prob_of_outcome": 0.4174,
+      "rps": 0.1697,
+      "brier": 0.6762,
+      "log_loss": 0.8737,
+      "b1": {
+        "probs": {
+          "cut": 0.1,
+          "hold": 0.64,
+          "hike": 0.26
+        },
+        "rps": 0.2788,
+        "brier": 0.9672,
+        "log_loss": 1.3471
+      }
+    }
+  ],
+  "scored": 2,
+  "pending": 0,
+  "mean_rps": 0.1476
+}

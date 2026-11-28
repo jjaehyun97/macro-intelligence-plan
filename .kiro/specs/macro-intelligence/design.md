@@ -10,45 +10,63 @@
 4. **이벤트 단위 평가와 전향적 기록을 중시한다.** 일별 수만 회 백테스트 대신 금통위 결정 직전 스냅샷(24~40회) 단위로 평가하여 호출량을 95% 절감하고, 오늘부터 실제 예측을 동결 기록하는 전향적 평가(Live Track Record)를 1차 신뢰성 근거로 삼는다.
 5. **작게 시작하고 안전하게 운영한다.** 한국은행 기준금리 하나, 핵심 에이전트 파이프라인, 반응형 웹 1개로 수직 슬라이스를 먼저 완주하고, 특정 금융상품 추천을 배제한 5대 면책고지 체계를 상시 가동한다.
 
-기존 프로토타입(securefin-ai-public)의 FastAPI 백엔드, Strands Agents 오케스트레이터, MCP 서버(`bok_server`, `fss_server`, `opendart_server`, `calculator_server`, `safety_server` 등), 가드레일(PII 마스킹, Input Guard, Grounding Verification, Audit), Mock/Live 듀얼 모드, `gate_eval.py`를 재사용한다. 실제 재사용 범위는 착수 시 코드 인벤토리(tasks 0.1)로 확정한다.
+기존 프로토타입(securefin-ai-public)의 FastAPI 백엔드, 가드레일(PII 마스킹, Input Guard, Grounding Verification, Audit), `gate_eval.py`와 워크스페이스에 기구축된 **7대 aitestbed 개발지원도구 Python 클라이언트(`airbyte_client.py`, `elastic_client.py`, `n8n_client.py`, `sim_client.py`, `superset_client.py`, `appsmith_client.py`, `grafana_client.py`) 및 FastMCP 서버 7종**을 전면 재사용한다. 실제 재사용 범위는 착수 시 코드 인벤토리(tasks 1.1, 1.1a)로 확정한다.
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-  U[사용자 웹 대시보드 / Electron] --> API[FastAPI · API Gateway]
-  API --> ORC[Macro Orchestrator<br/>Strands Agents · Step Functions]
+  U["대국민 반응형 웹 (Vercel React)"] --> API["NCP 메인 서버 (Nginx TLS · FastAPI)"]
+  ADM["운영자 백오피스 콘솔<br/>(Appsmith · 승인/롤백/업로드/신고큐)"] --> API
 
-  subgraph INGEST[수집 · EventBridge 일일 스케줄]
-    DE[Data Engine<br/>ECOS · KOSIS · FRED/ALFRED · BLS · BEA]
-    ME[Market Engine<br/>국채 · 환율 · DXY · VIX · 원자재]
-    NE[News Engine<br/>의결문 · 보도자료 · 허용 뉴스]
+  subgraph AITB_TOOLS["모두의 AI 실험실 7대 개발지원도구 생태계 (SRP 결합)"]
+    AB["1. Airbyte<br/>외부 시계열 ELT 동기화"]
+    ES[("2. Elasticsearch / ELK<br/>의결문·뉴스 Query DSL & 감사로그 색인")]
+    N8N["3. n8n (n8n.aitestbed.kr)<br/>2계층 캘린더 트리거 & 멀티채널 조기경보"]
+    SIM["4. Sim AI (sim.ai)<br/>단일프롬프트 A/B 실험 & 감리 독립 Judge"]
+    SUP["5. Apache Superset<br/>4층 백테스트(RPS·BSS) & 데이터품질 BI"]
+    GF["7. Grafana (grafana.aitestbed.kr)<br/>API 지연 · LLM 비용 · Heartbeat 실시간 관제"]
   end
 
-  DE --> DB[(DynamoDB<br/>관측값 · vintage · 예측 이력)]
-  ME --> DB
-  NE --> RAW[(S3 원문)]
-  NE --> IDX[(검색 색인<br/>OpenSearch 또는 대체재)]
+  subgraph NCP_MAIN["Naver Cloud Platform (NCP 코어 결정론 엔진)"]
+    DE["Data & Market Engine<br/>ECOS · KOSIS · FRED · 시장시세"]
+    NE["News Engine<br/>의결문 · 보도자료 · 허용 RSS"]
+    DB[("SQLite WAL (append-only 불변 트리거)<br/>+ NCP Object Storage 백업")]
+    AN["Deterministic Analytics (Python)<br/>YoY · MoM · 추세 · Z-score · Surprise"]
+    AG["6 Analyst Agents"]
+    CV["Cross Validation"]
+    FC["Forecast Engine (Python)<br/>순서형 로짓 → LOO Temp Scaling → 2축 투영"]
+    RG["Report Generator & Output Validator"]
+  end
 
-  DB --> AN[Deterministic Analytics<br/>YoY · MoM · 추세 · Z-score · Surprise]
-  AN --> AG[6 Analyst Agents<br/>물가 · 성장 · 고용 · 금융환경 · 대외 · 중앙은행]
-  IDX --> AG
-  AG --> CV[Cross Validation<br/>뉴스 서술 vs 실제 지표]
-  CV --> SC[Scenario Engine<br/>Base · Hawkish · Dovish · Crisis]
-  SC --> FC[Forecast Engine<br/>압력 지수 → 확률 → 보정 → 앙상블]
-  FC --> DB
-  FC --> RG[Report Generator<br/>브리핑 · 조기경보]
-  RG --> OV[Output Validator<br/>grounding · 금칙 문구 · 면책]
-  OV --> API
+  subgraph EXT_AI["외부 AI 추론 & 체리피킹"]
+    AITB["AITestbed LLM Gateway<br/>(Claude Sonnet/Opus · Gemini 3.8 Flash)"]
+    VTX["GCP Vertex AI (Keyless WIF · 4.68s)<br/>gemini-3-flash-preview + Google Search Grounding"]
+  end
 
-  LOCAL[로컬 LLM 워커<br/>뉴스 1차 분류 · 요약 · RSI 오차 분석] -.-> NE
-  LOCAL -.-> GATE[Backtest · 평가 게이트]
-  GATE -.-> FC
+  N8N -->|"캘린더/Heartbeat Webhook"| DE
+  AB -. "ELT 수집 동기화 (폴백: Python 직접 수집)" .-> DE
+  DE --> DB
+  NE --> ES
+  VTX -. "보조 웹 근거 · Search Suggestions" .-> NE
+
+  DB --> AN --> AG
+  ES --> AG
+  AITB <--> AG
+  SIM -. "프롬프트 A/B · 독립 Judge 평가" .-> AG
+  AG --> CV --> FC --> DB
+  FC --> RG --> API
+  RG -->|"조기경보 · 장애 이벤트"| N8N
+  DB --> SUP
+  API -. "메트릭 · 토큰 · 쿼터 로그" .-> GF
+  API -. "감사 로그 색인" .-> ES
 ```
 
-### 이벤트 드리븐 오케스트레이션 흐름 (발표 캘린더 트리거)
+### 2계층 스케줄 및 이벤트 드리븐 오케스트레이션 흐름
 
-1. **트리거 발화**: 금통위 개최일 T-1/T-0, CPI·고용·GDP 등 주요 통계 공표 시각에 이벤트 스케줄러가 파이프라인을 기동한다. (비이벤트 시에는 마지막 스냅샷 결과를 정적 캐시로 즉시 서빙)
+1. **2계층 트리거 분리**:
+   - **일일 경량 수집·헬스체크(Heartbeat)**: 장 마감 후 일 1회 시장 시세(국채·환율·VIX) 수집, 데이터 신선도(`stale`) 점검, 조기경보 임계치 체크만 수행한다(LLM 에이전트 미호출, 비용 0).
+   - **발표 캘린더 이벤트 추론**: 금통위 개최일 T-1/T-0, 의결문 공개 시각, CPI·고용·GDP 등 주요 통계 공표 시각(또는 일일 시세 점검에서 급변 임계치 돌파 시)에만 전체 파이프라인을 기동한다. 비이벤트 시에는 마지막 동결 스냅샷을 정적 캐시로 즉시 서빙한다.
 2. **데이터 수집 및 정규화**: Data Engine과 Market Engine이 공식 통계 및 시장 시세를 vintage as-of로 수집하고, Analytics가 YoY·Z-score·Surprise를 코드로 계산한다.
 3. **뉴스 전처리**: 로컬 LLM 워커가 관련 뉴스의 중복을 제거하고 3줄 요약 및 톤 분류를 마쳐 `NewsEvent` 색인에 전달한다.
 4. **6대 에이전트 추론**: 6개 특화 에이전트가 도메인별 피처를 분석하여 `AgentSignal (Direction × Strength, trend, key_drivers, rationale)`을 출력한다. (4대 안전장치: 도메인 격리, 수치 Grounding, 스키마 검증, 뉴스 교차검증 적용)
@@ -84,7 +102,9 @@ flowchart TD
 | Backtest Runner | walk-forward 백테스트, 지표 산출 | Python | vintage 데이터 → `Metrics` |
 | RSI Worker | 오차 원인 분류, L1~L5 개선안 제안, 섀도 실행, 롤백 감시 | 로컬 LLM(없으면 클라우드 경량) + Python | `Metrics`, 오답 사례, 소스 기여도 → `ChangeProposal` |
 | Market Impact (Report Generator 확장) | 자산별 조건부 범위·확률 가중 중앙값, 업종 영향, 자산 간 연결 | Python(이벤트 스터디·상관) + LLM(전파 경로 문장) | 시장 시세, `Scenario[]` → `MarketAsset[]` |
-| Web Dashboard | 사용자 화면 | Vite + React (공개 데모 UI를 확장) | REST API → 화면 |
+| 7대 aitestbed 도구 어댑터 | 수집(`Airbyte`), 문서·감사 색인(`Elastic`), 스케줄·경보(`n8n`), 에이전트 실험·독립 Judge(`Sim AI`), 백테스트·품질 BI(`Superset`), 운영자 백오피스(`Appsmith`), 실시간 관제(`Grafana`) | 기구축 `*_client.py` 7종 + `*_mcp_server.py` 7종 + 비차단(Non-blocking) 폴백 래퍼 | 코어 이벤트·스냅샷 ↔ 7대 외부 플랫폼 연동 |
+| Web Dashboard | 대국민 사용자 화면 | Vite + React (공개 데모 UI를 확장) | REST API → 화면 |
+| Operator Admin Console | 운영자 전용 승인·롤백·업로드·신고 검토 화면 | **Appsmith** (`https://appsmith.aitestbed.kr`) | 운영자 REST API → 백오피스 UI |
 | Public API | 외부 연동 | FastAPI REST `/v1/...` | API Key → JSON |
 
 ### REST API 초안
@@ -182,30 +202,45 @@ DynamoDB 키: `PK = IND#{indicator}`, `SK = PERIOD#{period}#VINTAGE#{vintage}`. 
 3. **스키마 검증 및 결측 처리**: JSON 스키마 위반 시 2회 재시도, 지속 실패 시 해당 축 결측(`abstain=true`) 처리
 4. **뉴스 교차검증**: 언론의 과장·선동성 뉴스를 공식 통계 지표와 대조하여 일치성(`CONSISTENT, PARTIAL, CONFLICT`) 검증 및 가중치 조정
 
-### Forecast와 Outcome
+### Forecast와 Outcome (2축 직교 확률 + 4시나리오 호환 투영)
 
 ```json
 {
+  "schema_version": "2.0",
   "forecast_id": "fc_BOK_3M_20261101",
   "target": "BOK_RATE",
   "horizon": "3M",
-  "created_at": "2026-11-01T05:40:00+09:00",
+  "created_at": "2026-10-31T20:40:00Z",
   "inputs_vintage": "2026-10-31",
+  "inputs_hash": "sha256:9f86d081...",
   "probs": { "hike": 0.10, "hold": 0.55, "cut": 0.35 },
-  "scenarios": { "BASE": 0.55, "HAWKISH": 0.10, "DOVISH": 0.27, "CRISIS": 0.08 },
+  "crisis_prob": 0.08,
+  "scenarios": { "BASE": 0.506, "HAWKISH": 0.092, "DOVISH": 0.322, "CRISIS": 0.080 },
+  "temperature": 1.45,
   "pressure_index": -0.055,
-  "confidence": 0.72,
-  "model_version": "agg@v1+calib@2026-10",
+  "signal_quality": 0.72,
+  "data_source": "live",
+  "model_version": "ord_logit@v1+loo_temp@2026-10",
   "llm_adjustment": { "delta_pp": 0, "reason": null }
 }
 ```
 
-결과 확정 시 `{ "forecast_id", "resolved_at", "outcome": "hold" }`를 별도 테이블에 추가하고 Brier Score를 계산한다.
+- **2축 분리 및 프론트엔드 호환 투영 규칙**:
+  - 백엔드 통계모형과 백테스트(RPS·BSS)는 오직 `probs`(금리 경로 3구간 합 = `1.00`)와 `crisis_prob`(별도 시장 스트레스 축 `0.00~1.00`) 2개의 직교 축으로 산출·채점한다.
+  - 기존 데모(`mock.ts`) 및 자산·직업군 탭의 4시나리오 기대값 가중합(`Σ p_s · mid = 100%`) 계약을 깨뜨리지 않도록, API 응답의 `scenarios` 필드는 아래 결정론적 결합확률 투영식으로 자동 파생한다:
+    $$P_4(\text{BASE}) = P_3(\text{hold})(1 - P_{\text{crisis}}), \quad P_4(\text{HAWKISH}) = P_3(\text{hike})(1 - P_{\text{crisis}}), \quad P_4(\text{DOVISH}) = P_3(\text{cut})(1 - P_{\text{crisis}}), \quad P_4(\text{CRISIS}) = P_{\text{crisis}}$$
+    이로써 항상 $\sum P_4 = 1.00$이 보장되며 두 스펙 간 모순이 완전히 제거된다.
+- 결과 확정 시 `{ "forecast_id", "resolved_at", "outcome": "hold", "crisis_occurred": false }`를 별도 append-only 테이블에 추가하고 RPS·Brier Score·BSS를 계산한다.
 
-### 결과 범주 정의
+### 결과 범주 및 베이스라인(B1·B2) 수식 정의
 
-- BOK·Fed: 예측 기간 말 정책금리 − 예측 시점 정책금리가 양수면 인상, 0이면 동결, 음수면 인하.
-- 원/달러: 기간 말 변화율이 +1.5% 초과면 상승(원화 약세), −1.5% 미만이면 하락, 그 사이는 보합. 임계값은 과거 변동성 기준으로 재검토한다.
+- **BOK·Fed 금리 정답 판정 (Requirement 8.1 통일)**:
+  - **다음 본회의 스냅샷(주 평가)** 및 **다기간 지평(1M·3M·6M·12M)**: 기준금리 변동폭 $\Delta r = r_{\text{결정/기말}} - r_{\text{예측시점}}$에 대해 $\Delta r \le -25\text{bp}$이면 `cut(인하)`, $-25\text{bp} < \Delta r < +25\text{bp}$($0\text{bp}$)이면 `hold(동결)`, $\Delta r \ge +25\text{bp}$이면 `hike(인상)`으로 판정한다.
+- **Crisis 국면 사후 정답 판정**: 예측 후 다음 본회의(또는 30일) 이내 `VIX ≥ 30`, `원/달러 일간 절대 변동률 ≥ 2.0%`, `단기 신용·자금시장 스프레드 Z-score ≥ +2.5` 중 2개 이상 충족 시 `crisis_occurred = true`로 기록한다.
+- **원/달러(보조 지표)**: 기간 말 변화율이 $+1.5\%$ 초과면 상승(원화 약세), $-1.5\%$ 미만이면 하락, 그 사이는 보합.
+- **비교 베이스라인 2종 수식 정의**:
+  - **B1 (직전 동결 유지 / 경험적 빈도 기준선)**: 과거 확장 윈도우 내 실제 `인하/동결/인상` 경험 빈도(스무딩 적용, 예: `[0.12, 0.76, 0.12]`)를 고정 예측 확률로 부여한다(순수 0/1 원핫 예측 시 Log Loss 무한대 발산 방지).
+  - **B2 (시장 내재 기대 기준선)**: 단기 시장금리 스프레드 $\Delta s = \text{국고채 3Y(또는 통안증권 91일)} - \text{기준금리} - \bar{\tau}$($\bar{\tau}$: 과거 평균 기간 프리미엄)를 입력 변수 1개로 두는 단변량 순서형 로짓 $P_{B2}(k \mid \Delta s)$를 동일 LOO 윈도우에서 적합해 시장 금리가 내포한 3구간 확률로 사용한다.
 
 ## 확률 집계와 보정
 
@@ -213,18 +248,20 @@ DynamoDB 키: `PK = IND#{indicator}`, `SK = PERIOD#{period}#VINTAGE#{vintage}`. 
 - LLM은 정성적 해석과 피처 추출(`Direction × Strength`)만 담당하며, 최종 확률 계산 경로에 LLM 생성 숫자가 직접 투입되지 않는다. (과신 경향이 있는 LLM Confidence 합산 금지)
 - 확률 계산은 엄격히 Python 통계모형이 전담한다.
 
-### 2. 정책 압력 지수 및 정규화 로지스틱 회귀
-1. **에이전트 피처 인코딩**: 각 에이전트의 신호는 `s_i = direction_i × strength_i` (범위: −1.0 ~ +1.0)로 정량화된다.
-2. **정책 압력 지수 (Pressure Index)**: 도메인 가중치 $w_i$를 결합하여 산출한다:
-   $$P = \sum_{i=1}^{6} w_i \cdot s_i \quad (	ext{단, } \sum w_i = 1)$$
-3. **3구간 확률 산출 (다항 로지스틱 회귀)**:
-   정량 거시 피처(물가 갭, 시장금리 변화, 서프라이즈)와 에이전트 신호를 결합한 입력 벡터 $x$에 대해 기준금리 3구간(인하, 동결, 인상) 확률을 계산한다:
-   $$p(k \mid x) = rac{\exp((W_k \cdot x + b_k) / T)}{\sum_{j} \exp((W_j \cdot x + b_j) / T)}, \quad k \in \{	ext{인하, 동결, 인상}\}$$
-   - $T$: Temperature Scaling 보정 온도 (단일 파라미터).
+### 2. 정책 압력 지수 및 저자유도 정규화 로지스틱 회귀
+1. **에이전트 피처 인코딩**: 각 에이전트의 신호는 $s_i = \text{direction}_i \times \text{strength}_i$ (범위: $-1.0 \sim +1.0$, 결측 시 $0$)로 정량화된다.
+2. **정책 압력 지수 (Pressure Index)**: 유효 에이전트 가중치 $w_i$를 정규화 결합하여 산출한다:
+   $$P = \frac{\sum_{i \in \mathcal{A}} w_i \cdot s_i}{\sum_{i \in \mathcal{A}} w_i} \quad (\text{기본 } \sum_{i=1}^{6} w_i = 1)$$
+3. **3구간 확률 산출 (소표본 과적합 방지 저자유도 모형)**:
+   금통위 표본(24~40회, 동결 편중)에서 고차원 다항 로지스틱 회귀의 자유도 초과(EPV 부족)를 방지하기 위해, **압축 입력 벡터** $x = [P, \text{CPI\_gap}, \Delta s_{\text{mkt}}, \text{FX\_z}]$ (4차원 이하)에 대해 **`[인하 < 동결 < 인상]` 순서를 반영하는 $L_2$ 정규화 순서형 로지스틱 회귀(Ordinal Logistic / Proportional Odds)**를 기본 모형으로 사용한다(보조 비교 모형: 동일 저차원 $L_2$ 다항 로지스틱):
+   $$P(Y \le k \mid x) = \sigma\left(\frac{\theta_k - w^\top x}{T}\right), \quad k \in \{\text{cut}, \text{hold}\}$$
+   다항 표현 사용 시에는 강한 $L_2$ 페널티 하에 다음 식을 따른다:
+   $$p(k \mid x) = \frac{\exp((W_k \cdot x + b_k) / T)}{\sum_{j} \exp((W_j \cdot x + b_j) / T)}, \quad k \in \{\text{인하, 동결, 인상}\}$$
+   - $T$: Temperature Scaling 보정 온도 (단일 스칼라 파라미터).
 
-### 3. Temperature Scaling 단일 파라미터 보정
-- 금통위 결정 표본(24~40회)은 머신러닝 관점에서 소표본이므로, Isotonic Regression처럼 파라미터가 많은 보정 모델은 과적합을 유발한다.
-- 따라서 자유도 1의 스칼라 파라미터 $T$만을 NLL(음의 로그우도) 최소화로 적합하여 확률 분포의 과신을 정밀하게 교정한다.
+### 3. Leave-One-Out 기반 Temperature Scaling 단일 파라미터 보정
+- 금통위 결정 표본(24~40회)은 소표본이므로 Isotonic Regression 등 다파라미터 보정은 과적합을 유발한다.
+- 또한 $W, b$(또는 $w, \theta$)를 학습한 동일 표본 위에서 $T$를 적합하면 보정이 무력화되므로, 반드시 **Leave-One-Out(LOO) 또는 시계열 확장 윈도우(Expanding Window) Out-of-fold 예측 로짓 $z_{(-t)}$**를 먼저 모은 뒤, Out-of-fold NLL(음의 로그우도) 최소화로 단일 스칼라 $T > 0$를 적합한다.
 
 ### 4. Crisis 국면 확률의 직교 분리
 - 금융 스트레스 및 위기 국면(Crisis)은 금리 방향(인하/동결/인상)과 본질적으로 성격이 다른 시장 국면 변수이다.
@@ -249,13 +286,14 @@ DynamoDB 키: `PK = IND#{indicator}`, `SK = PERIOD#{period}#VINTAGE#{vintage}`. 
 | **3층. 상대 우위** | 단순한 방법보다 실제로 우수한가? | **Brier Skill Score ($BSS = 1 - BS_{model} / BS_{baseline}$)** | 베이스라인(B1: 직전 동결 유지, B2: 시장 내재 기대) 대비 개선율 검증 |
 | **4층. 경제적 가치** | 이 예측으로 판단하면 실제 이득인가? | 변동/고정금리 대출자 이자비용 차이 | 대출 상환액 시뮬레이터와 연계하여 실질적 재무 효용 측정 |
 
-## 하이브리드 추론과 비용
+## 하이브리드 추론과 비용 (NCP + AITestbed + GCP Vertex 체리피킹 기준)
 
-| 작업 | 담당 | 이유 |
-| --- | --- | --- |
-| 수집, 연산, 확률 집계, 시뮬레이션, 백테스트 지표 | 코드 | 재현성, 비용 0 |
-| 뉴스 중복 판정 보조, 1차 분류·요약, 이벤트 후보 추출, RSI 오차 분석 초안 | 로컬 LLM (Mac mini 등, Ollama + Qwen/Llama 계열 경량 모델) | 호출량이 많고 난도가 낮음 |
-| 6개 에이전트 해석, 시나리오 서술, 최종 리포트, 질의응답 | 클라우드 LLM (Bedrock) | 추론 품질이 중요함 |
+| 작업 | 기본 담당 (구성 N) | 대체/확장 경로 | 이유 |
+| --- | --- | --- | --- |
+| 수집, 연산, 확률 집계, LOO 보정, 시뮬레이션, 백테스트 지표 | Python 코드 (NCP 서버) | 로컬 실행 동일 | 100% 재현성, LLM 비용 0 |
+| 뉴스 중복 제거 보조, 3줄 요약, 매파/비둘기파 1차 톤 분류 | `aitestbed` 경량 모델 (`gemini-3.8-flash` / `claude-haiku`) | 로컬 LLM(Ollama) 또는 규칙 기반 | Mac mini 없이도 저지연·저비용 전처리 즉시 가동 |
+| 6개 에이전트 해석, 시나리오 서술, 최종 리포트, 질의응답 | `aitestbed` 고성능 모델 (`claude-sonnet` / `claude-opus`) | Bedrock / 직접 API / 템플릿 | 추론 품질 및 JSON 스키마 준수율 확보 |
+| 최신 정책 동향·컨센서스·이슈 실시간 웹 근거 보강 (체리피킹) | **GCP Vertex AI** (`global` / `gemini-3-flash-preview` + `googleSearch`) | 장애·상한 도달 시 공식 API + 허용 RSS 단독 실행 | `aitestbed`·NCP에 없는 Google Search Grounding + 출처 메타데이터 확보 |
 
 비용 통제:
 
@@ -284,7 +322,7 @@ DynamoDB 키: `PK = IND#{indicator}`, `SK = PERIOD#{period}#VINTAGE#{vintage}`. 
 - **두 겹 비용 방어**: (1) 호출자 단위 한도 — API Gateway usage plan(키별 일 쿼터)과 스테이지·라우트 스로틀, `/v1/ask`는 IP·세션당 분당·일 상한. (2) 계정 단위 — 예산 80% 알림·100% 자동 중지(기존). 1차가 먼저 막고 예산 중지가 마지막에 막는다. 예산 중지 직전에 질의 경로만 먼저 끊는 단계를 둬서 일일 배치는 유지한다.
 - **엔드포인트 유형**: usage plan·API 키 쿼터는 API Gateway REST API에서만 지원한다. HTTP API는 스로틀만 된다. 착수 시 유형을 확정한다.
 - **`/v1/ask` 실패 경로**: 동기 호출은 통합 타임아웃(REST 기본 약 29초) 안에서 설계하고, 초과가 예상되면 job id 발급 후 폴링(WebSocket은 범위 밖). 429·5xx는 간격 둔 재시도 2회, 최종 실패는 근거 카드 안내. 실패 호출은 사용량에서 차감한다. 전송 중 버튼 잠금으로 중복 제출을 막는다.
-- **Public API 키**: 발급·폐기·재발급, 키별 호출 로그, 헤더 전달만 허용.
+- **Public API 키**: 외부 B2B 공개 API 키 발급·폐기 포털은 Post-MVP로 이연하고, MVP에서는 웹 클라이언트 보호 및 `/v1/ask` IP·세션 단위 레이트리밋에 집중한다(키 사용 시 헤더 전달만 허용).
 
 ### 운영 데이터 보호 (요구사항 33)
 
@@ -301,7 +339,7 @@ DynamoDB 키: `PK = IND#{indicator}`, `SK = PERIOD#{period}#VINTAGE#{vintage}`. 
 
 ### 관측성·배포 (요구사항 16·33)
 
-- **알람 지표**: Step Functions `ExecutionsFailed`·`TimedOut`, DLQ `ApproximateNumberOfMessagesVisible` > 0, Bedrock 스로틀·오류 수, 단계별 토큰 커스텀 메트릭, "07시까지 성공 이벤트 없음"(배치 미완료). Budgets 알람과 별개다.
+- **알람 지표 (2계층 분리)**: ① 일일 경량 수집·헬스체크는 `"오전 07시까지 Heartbeat 성공 이벤트 없음"` 시 알람, ② 이벤트 드리븐 에이전트 추론 배치는 `"발표 캘린더 트리거 발화 후 30분 내 스냅샷 미생성"`, Step Functions `ExecutionsFailed`·`TimedOut`, DLQ `ApproximateNumberOfMessagesVisible` > 0, Bedrock 스로틀·오류 수 초과 시 알람을 발송한다(비이벤트 평일 오탐 원천 방지). Budgets 알람과 별개다.
 - **추적**: StrandsTelemetry(OTel) → CloudWatch로 run_id → 에이전트 → 도구 → LLM 호출을 잇고, `trace_attributes`에 run_id·agent·prompt_version·model_id를 붙여 감사 로그·`gate_history`와 같은 키로 묶는다. 캐시 적중률(`cacheReadInputTokens`)도 기록해 프롬프트 캐싱 효과를 확인한다.
 - **CI 게이트**: 시크릿 스캔(gitleaks 등), pytest·Vitest, lint, typecheck, "LLM 모듈 → 계산 모듈 import 금지" 정적 검사를 한 명령(`make check`)으로 묶어 PR·배포 전 실행하고, 하나라도 실패하면 막는다. CI와 로컬이 같은 명령을 쓰고, 의존성은 잠금 파일로 고정한다.
 - **IaC**: 인프라를 SAM 또는 CDK로 정의하고, 배포 전 변경 세트(diff) 확인·실패 시 롤백, CI에서 cdk-nag(또는 cfn-guard)로 정책 검사, IAM은 Access Analyzer로 미사용 권한 점검. 이 기록을 감리 "변경관리"와 연결한다.
@@ -370,41 +408,58 @@ DynamoDB 키: `PK = IND#{indicator}`, `SK = PERIOD#{period}#VINTAGE#{vintage}`. 
 - **품질 규칙**: 출처 URL이 없는 수치는 버린다. 공식 통계와 다르면 공식 값을 쓰고 불일치를 기록한다. 보고서 텍스트 안의 지시문은 데이터로만 다룬다.
 - **효과 검증**: 백테스트에서 "보고서 없음 / 있음" 두 경로의 Brier Score를 비교하고, 나아질 때만 기본 경로에 넣는다. 과거 날짜 보고서는 다시 만들 수 없으므로(검색 결과가 현재 시점 기준) 실시간 예측 기록으로만 평가한다.
 
-## 클라우드·LLM 이식성과 경우의 수
+## 클라우드·LLM 이식성과 NCP + GCP Vertex AI 체리피킹 설계
 
 ### 공통 인터페이스
 
 ```text
 LLMProvider.generate(task, prompt, schema) -> { text | json, model, tokens, cost, grounding? }
-  구현: BedrockProvider, VertexGeminiProvider, LocalProvider(Ollama/MLX), RuleBasedProvider
-routing.yaml:
-  news_triage:   [local, vertex:gemini-flash, bedrock:haiku, rules]
-  agent_reason:  [bedrock:sonnet, vertex:gemini-pro]
-  report:        [bedrock:sonnet, vertex:gemini-pro, template]
-  research:      [vertex:deep-research, manual-upload]
+  구현: AITestbedProvider, VertexGroundingProvider, BedrockProvider, LocalProvider, RuleBasedProvider
+routing.yaml (구성 N 기본값):
+  news_triage:    [aitestbed:gemini-3.8-flash, aitestbed:claude-haiku, local, rules]
+  web_grounding:  [vertex:gemini-3-flash-preview+googleSearch, rss-only]
+  agent_reason:   [aitestbed:claude-sonnet, aitestbed:claude-opus, rules]
+  report:         [aitestbed:claude-sonnet, template]
 ```
 
 단계마다 대체 순서를 두고, 모두 실패하면 직전 정상 결과를 `stale`로 내보낸다. 확률·시뮬레이션·점수는 LLM을 쓰지 않으므로 어떤 경우에도 계산된다.
 
-### Google 검색 그라운딩
+### 구성 N 상세 (기본 확정안): 네이버 클라우드(NCP) 메인 + GCP Vertex AI Search Grounding 체리피킹
 
-- Vertex AI의 Grounding with Google Search는 최신 웹 정보를 근거와 함께 받아 정책 동향·뉴스 보강에 쓸 수 있다.
-- 그라운딩 응답과 함께 검색 제안(Search suggestions)이 오면 실제 서비스 화면에 표시해야 한다는 요건이 있다. ([Use Google Search suggestions](https://cloud.google.com/vertex-ai/generative-ai/docs/multimodal/grounding-search-suggestions)) 그래서 그라운딩 결과를 사용자에게 직접 보여주는 질의응답에는 검색 제안 영역을 두고, 수집 단계에서만 쓰는 경우의 약관 해석은 착수 시 확인한다.
-- 그라운딩은 호출당 과금이 붙으므로 하루 1회 배치와 캐시로 호출 수를 고정한다.
+선행 `court` 프로젝트(`my-project-crypto-496705`, 프로젝트 번호 `662608992756`) 구축 이력과 2026-11-25 실측 테스트로 확인된 **6대 운영 제약 및 검증된 해법**을 그대로 설계에 반영한다(상세 코드 패턴: `docs/ncp-vertex-grounding-architecture.md`).
 
-### 구성별 기능 보장
+1. **인증 제약 해결 완료 — 정적 JSON 키 금지(`constraints/iam.disableServiceAccountKeyCreation: enforced`) 대응 Keyless WIF 가동**:
+   - 해당 GCP 프로젝트는 조직 보안 정책으로 서비스 계정 JSON 키 파일 생성이 차단되어 있어, NCP 서버에 `key.json`을 배포하는 방식은 작동하지 않는다.
+   - **배포·검증 완료(기본 경로)**: GCP Workload Identity Pool(`vercel-pool` / `vercel-provider` `attributeCondition` 및 `vertex-ai-client` IAM `workloadIdentityUser` 바인딩에 `prj_XaZjGZMZ9ghq9cSwu6GjkqCa44aA` 등록 완료)과 Vercel 브리지(`https://macro-intelligence-demo.vercel.app/api/grounding`)를 가동한다. NCP 백엔드(`vertex_grounding_client.py`)는 공유 비밀키 헤더(`x-grounding-secret`, SHA-256 + `timingSafeEqual` 상수 시간 검증, 시크릿 미설정 시 `503` Fail-Closed)로 브리지를 호출한다.
+   - **선택 확장(NCP 단독 직접 호출)**: 추후 Vercel 의존을 없앨 때는 NCP HTTPS `/.well-known/jwks.json` → GCP WIF(`ncp-pool`) 어댑터로 동일 인터페이스 아래 교체한다.
+   - **개행 문자 오염 방어**: 모든 WIF 및 브리지 환경변수는 로드 즉시 `.strip()`/`.trim()` 처리한다.
 
-| 구성 | 수집·스케줄 | 뉴스 1차 분류 | 에이전트·리포트 | 외부 리서치 | 비용·운영 |
-| --- | --- | --- | --- | --- | --- |
-| A. AWS + Mac mini (기본안) | Lambda · EventBridge | 로컬 LLM | Bedrock | 수동 업로드 | 가장 낮음 |
-| B. AWS, Mac mini 없음 | Lambda · EventBridge | Bedrock 경량 모델 배치 | Bedrock | 수동 업로드 | 분류 비용 증가 → 건수 상한·캐시 |
-| C. 멀티 클라우드 체리피킹 | AWS 유지 | 로컬 또는 Gemini Flash | Bedrock + Vertex 그라운딩 | Deep Research API | 키·과금·로그 이원화 |
-| D. Google Cloud 중심 | Cloud Run Jobs · Scheduler | Gemini Flash | Vertex Gemini + 그라운딩 | Deep Research API | 기존 AWS 프로토타입 이전 비용 |
-| E. 최소 비용 폴백 | 로컬 스케줄러·GitHub Actions | 규칙 기반 | 결정론 + 템플릿 문장 | 수동 | 문장 품질만 낮아짐 |
+2. **실측 가용 리전·모델 고정 (`404` 방지) 및 국외 이전 2중 비식별화**:
+   - 실측 결과 `asia-northeast3`(서울) 및 `gemini-2.5-flash`·`gemini-2.0-flash-001`·`gemini-3.1-flash-lite-preview`는 `HTTP 404 Not Found`를 반환하며, **`location="global"`(`https://aiplatform.googleapis.com`) + `model="gemini-3-flash-preview"`** 조합이 정상 동작함을 확인했다.
+   - `global` 엔드포인트 경유에 따라, NCP 클라이언트(`vertex_grounding_client.py`)와 Vercel 브리지(`api/grounding.ts`) 양쪽에서 한국형 PII(주민·사업자·휴대전화·이메일)를 이중 마스킹한 뒤 전달한다.
 
-- 저장소도 인터페이스로 감싼다(DynamoDB ↔ Firestore, S3 ↔ GCS, 로컬은 SQLite·파일). 화면은 REST 계약만 보므로 바뀌지 않는다.
-- 멀티 클라우드는 "AWS 인프라 + Vertex는 그라운딩·Deep Research만" 같은 좁은 체리피킹부터 시작한다. 전체를 옮기는 D는 크레딧·비용을 확인한 뒤 판단한다.
-- 운영기관이 지원하는 클라우드 크레딧 종류에 따라 기본 구성을 W1에 확정한다.
+3. **응답 지연 시간 근본 해결 완료 (`29.56초 → 3.5~4.7초` 콜드 응답 + `2.5ms` SWR 캐시)**:
+   - 초기 기본 호출(`thinkingLevel="HIGH"`, 다중 연쇄 검색)에서는 단건 `29.56초`가 걸렸으나, **`generationConfig.thinkingConfig.thinkingLevel = "MINIMAL"` + 단건 핵심 검색 시스템 지시문(`maxOutputTokens: 512`)** 적용으로 실환경 프로덕션 브리지 왕복 시간을 **`4.68초`(Vertex 단독 `3.54초`, 84~88% 단축)**로 줄였다.
+   - 여기에 `vertex_grounding_client.py`의 **SQLite WAL 2계층 캐시**(Fresh 6h 적중 시 **`2.51ms`** 즉시 반환 + Stale-While-Revalidate 48h 구간 적중 시 즉시 반환 후 백그라운드 스레드 자동 갱신)를 결합하여, 배치 수집과 실시간 `/v1/ask` 양쪽 모두 타임아웃 걱정 없이 즉시 동기 연결이 가능하다.
+
+4. **`groundingMetadata` 전수 추출 및 Google 표시 요건 준수 (요구사항 23.5)**:
+   - 기존 `court` 코드는 `candidates[0].content.parts[0].text`만 반환하고 `groundingMetadata`를 버렸으나, 본 시스템의 브리지/클라이언트는 반드시 `candidates[0].groundingMetadata`에서 ① `groundingChunks[].web.{uri, title, domain}`(출처 검증용), ② `webSearchQueries`(감사 로그용), ③ `searchEntryPoint.renderedContent`(Google 약관상 화면 필수 검색 제안 HTML 위젯)를 모두 추출해 저장·렌더링한다.
+
+5. **공식 통계 수치 덮어쓰기 원천 금지 (요구사항 22.3·23.5)**:
+   - 실측 검증에서도 웹 기사에 과거/전망 수치가 혼재될 경우 Grounding 요약 텍스트의 금리 수치가 흔들릴 수 있음이 확인되었다. 따라서 기준금리·CPI·환율·국채금리 등 모든 정량 입력은 **오직 ECOS·KOSIS·FRED 공식 API 값만 사용**하고, Vertex Search Grounding은 정책 배경·최신 뉴스 맥락·컨센서스 보조 근거(`외부 검색 보조 근거` 표시)로만 격리한다.
+
+6. **비용 폭주 2중 차단**:
+   - NCP 애플리케이션 레벨에서 **일일 Grounding 호출 하드캡(기본 일 20회 + 동일 쿼리 해시 24시간 캐시)**을 강제하고, GCP Billing에는 결제 계정 통화(`KRW`, `USD` 지정 시 오류 주의)에 맞춘 월 예산 알림(`14,000 KRW`, 50/90/100% 임계치)을 유지한다.
+
+### 구성별 기능 보장 요약
+
+| 구성 | 메인 서버·DB·스케줄 | 뉴스 1차·에이전트 추론 | 외부 웹 근거 (Search Grounding) | 비고 |
+| --- | --- | --- | --- | --- |
+| **N. NCP + AITestbed + Vertex 체리피킹 (MVP 확정)** | **NCP Server (FastAPI · SQLite WAL/FTS5 · Object Storage 백업)** | **AITestbed Gateway (Claude Sonnet/Opus · Gemini 3.8 Flash)** | **GCP Vertex AI (`global` / `gemini-3-flash-preview` · Keyless WIF)** | **12/12 마감 최적·최단 구축** |
+| A/B. AWS 중심 | Lambda · EventBridge · DynamoDB · S3 | 로컬 LLM 또는 Bedrock | 수동 업로드 | AWS 이전 옵션 |
+| C. AWS + Vertex 체리피킹 | AWS 유지 | Bedrock + Gemini | Vertex Search Grounding | 멀티 클라우드 대안 |
+| D. Google Cloud 전면 | Cloud Run Jobs · Firestore · GCS | Vertex Gemini | Vertex Search Grounding · Deep Research | GCP 전면 이전 시 |
+| E. 최소 비용 무LLM 폴백 | 로컬/NCP Cron · SQLite | 규칙 기반 + 템플릿 | 허용 RSS 단독 (검색 생략) | 외부 AI 전면 장애 시 생존 모드 |
 
 ### 구성 D 상세: Google Cloud 전면 사용 시 아키텍처
 
@@ -464,23 +519,23 @@ routing.yaml:
 | 그라운딩·Deep Research | 컨센서스, 정책 최신 변경, ETF 자금 흐름, 해외 발표 요지 | 보조 근거 | 출처 URL 필수, 공식 값 덮어쓰기 금지 |
 | 유료 | Bloomberg·LSEG 컨센서스, LME·LBMA, CME | 효과 확인 후 | RSI L3 기여도 평가로 도입 결정 |
 
-## 자기개선 루프 (RSI) 설계
+## 오차 피드백 기반 재보정 루프 (RSI / Recalibration Loop) 설계
 
-매일 예측 → 채점 → 원인 분석 → 개선 제안 → 섀도 검증 → 반영(또는 폐기) → 다시 예측의 순환을 돈다. "스스로 진화"하되, 사람이 통제할 수 있는 범위와 속도 안에서만 바뀌게 하는 것이 설계 목표다.
+금통위 결과 확정 시 채점 → 오차 원인 분석 → 개선 제안 → 섀도 검증 → 평가 게이트 통과 시 반영(또는 폐기)의 순환을 돈다. **MVP에서는 검증 가능한 L1(Python 가중치·온도 보정)에 집중하고, L2~L5는 참고용 제안 생성 및 Post-MVP 승인제로 격리**한다(요구사항 25 정합).
 
 ```text
- [일일 예측] → [채점: 결과 확정 시] → [오차 원인 분류]
-      ↑                                     ↓
- [반영 / 롤백] ← [평가 게이트] ← [섀도 실행] ← [ChangeProposal 생성 (L1~L5)]
+ [이벤트 스냅샷 예측] → [채점: 금통위 결과 확정 시] → [오차 원인 분류]
+         ↑                                               ↓
+   [반영 / 롤백] ← [결정론 평가 게이트] ← [섀도 실행] ← [ChangeProposal (MVP: L1 중심)]
 ```
 
-| 층 | 개선 대상 | 입력 신호 | 반영 방식 |
-| --- | --- | --- | --- |
-| L1 파라미터 | 에이전트 가중치, Platt 보정, 집계 계수 | 월별 Brier·Calibration | 게이트 통과 시 자동, 월 1회 |
-| L2 프롬프트 | 에이전트·리포트 프롬프트 | 오답 사례의 판단 오류 패턴 | 섀도 2주 → 승인 |
-| L3 데이터 | 소스 가중치, 신규 지표, 유료 데이터 도입 | 소스별 신선도·오류율·제거 시 Brier 변화(ablation), Deep Research·그라운딩이 자주 언급한 미수집 지표 | 카탈로그 변경 제안 → 백테스트 → 승인 |
-| L4 지식표 | 직업군 민감도, 자산 범위, 행동 패턴 임계값, 정책 평가 규칙 | 실현값(업종 고용·연체율, 자산 커버리지, 행동 지표 이후 경로) | 분기 재추정 → 승인 |
-| L5 사용자 경험 | 질의응답 예시, 화면 문구, 자주 묻는 질문 | CBT 질의 로그(비식별), 피드백, 답변 거절률 | 이슈화 → 승인 |
+| 층 | 범위 구분 | 개선 대상 | 입력 신호 | 반영 방식 |
+| --- | --- | --- | --- | --- |
+| L1 파라미터 | **MVP 필수** | 에이전트 가중치 $w_i$, Temperature $T$ | 회차별 RPS·Brier·Calibration | 학습·평가 분리 게이트 통과 시 반영 |
+| L2 프롬프트 | 참고 제안 (승인제) | 에이전트·리포트 프롬프트 후보 | 오답 회차 판단 오류 패턴 | 후보만 저장 → 운영자 승인 시 반영 |
+| L3 데이터 | Post-MVP 확장 | 소스 가중치, 신규 지표, 유료 데이터 도입 | 소스별 신선도·오류율·제거 시 RPS/Brier 변화(ablation) | 카탈로그 변경 제안 → 백테스트 → 승인 |
+| L4 지식표 | Post-MVP 확장 | 직업군 민감도, 자산 범위, 행동 패턴 임계값 | 실현값(업종 고용·연체율, 자산 커버리지) | 분기 재추정 → 승인 |
+| L5 사용자 경험 | Post-MVP 확장 | 질의응답 예시, 화면 문구, FAQ | CBT 질의 로그(비식별), 신고·차단 큐 | 이슈화 → 승인 |
 
 - **안전장치**: 섀도 실행(champion–challenger), 평가 기간과 개선 기간 분리(홀드아웃), 변경 상한(층별 주 1건), 성능 하락 시 자동 롤백, 모든 단계 감사 로그, "모델 변경 이력" 공개.
 - **실행 주체**: 오차 분석·제안 초안은 로컬 LLM(없으면 클라우드 경량 모델), 판정은 코드(게이트), 최종 승인은 운영자. 구성 E(LLM 없음)에서는 L1만 동작한다.
@@ -585,6 +640,20 @@ LLM 서비스 고유 보완 항목(논문에 없는 부분, 멘토와 논의할 
 - **감리 점검기준 코드 연결**: 자체점검표의 각 항목에 논문 표 1의 코드(1-1 계획 적정성 ~ 3-2 충족성)를 붙여, 제3자가 같은 언어로 점검할 수 있게 한다. 초안: `mentor/MacroIntelligence_감리_자체점검표.md`.
 - **변경관리 일원화**: RSI `ChangeProposal`, 지표 카탈로그 변경, 수집·정제 기준 변경을 하나의 변경 기록 형식(사유·승인자·영향 범위·버전)으로 남긴다. 감리에서 가장 먼저 보는 "기준의 현행화 여부"(논문 표 3~5의 1-x 항목)에 바로 답할 수 있다.
 
+## 7대 aitestbed 개발지원도구 통합 아키텍처 (요구사항 36)
+
+워크스페이스 루트에 이미 구현·인증 검증된 7종의 클라이언트(`*_client.py`)와 MCP 서버(`*_mcp_server.py`), 원클릭 진단 도구(`scripts/verify_all_tools.py`)를 프로젝트 전 주기에 매핑한다(상세 가이드: `docs/aitestbed-7tools-macro-integration.md`). **설계 대원칙은 "책임 분리(SRP) + 코어 비종속성"**이다: 수치 연산과 확률 산출은 오직 NCP Python 코어만 수행하며, 7대 도구는 개발 속도와 운영·감리 가시성을 극대화하되 어느 외부 도구 하나가 일시 점검 중이어도 본 서비스는 내장 폴백으로 멈추지 않는다.
+
+| # | 도구 (기구축 모듈) | 엔드포인트 | Macro Intelligence 전담 역할 (SRP) | 장애/점검 시 무중단 폴백 |
+| --- | --- | --- | --- | --- |
+| 1 | **Airbyte** (`airbyte_client.py`) | 로컬/컨테이너 `:8000` | 외부 거시·시장 데이터 소스 ELT 복제 동기화(`airbyte_trigger_sync`) 및 수집 잡 상태 추적 | NCP Python `Data Engine` 수집기가 동일 vintage 스키마로 직접 수집 |
+| 2 | **Elasticsearch / ELK** (`elastic_client.py`, `local_es_server.py`) | `:9200` / `https://elk.aitestbed.kr` | 금통위 의결문·보도자료·뉴스(`macro_news_docs`) Query DSL 전문 검색 및 감사 로그(`macro_audit_logs`) 색인 | SQLite FTS5 및 SQLite 불변 감사 테이블 동시 기록(Dual-Write) |
+| 3 | **n8n** (`n8n_client.py`) | `https://n8n.aitestbed.kr` | 2계층 스케줄(일일 Heartbeat + 금통위·지표 캘린더 Webhook) 발화 및 확률 `±10%p` 조기경보·장애 멀티채널(Discord/Slack/Email) 발송 | NCP FastAPI 내장 스케줄러(APScheduler/Cron) 및 직접 웹훅 발송 |
+| 4 | **Sim AI** (`sim_client.py`) | `https://www.sim.ai/api/v2` (`Jae's Workspace`) | ① 6대 에이전트 vs 단일 프롬프트 A/B 비교 실험(`tasks 4.5`), ② L2 프롬프트 개선안 실험, ③ 감리 제3자 독립 모델 Judge 평가(요구사항 31.5) | 본 운영 추론은 `aitestbed` 게이트웨이 + Python 통계모형이 독립 수행 |
+| 5 | **Apache Superset** (`superset_client.py`) | `https://superset.aitestbed.kr` | 금통위 24~40회 백테스트 4층 성과 지표(RPS·Brier·신뢰도 표·BSS), 에이전트 오차 기여도, 데이터 품질 감리 지표 SQL Lab·차트 대시보드 | 웹 대시보드 내장 신뢰도 검증 탭(`/v1/backtest/summary`) 병행 제공 |
+| 6 | **Appsmith** (`appsmith_client.py`) | `https://appsmith.aitestbed.kr` | **운영자 전용 백오피스 콘솔** — 재보정(`ChangeProposal`) 섀도 비교·승인·롤백, Deep Research 업로드, 긴급 "점검 중" 전환 플래그, 답변 신고 검토 큐(요구사항 34 충족, React 어드민 직접 개발 공수 절감) | 운영자 인증 CLI 스크립트(긴급 롤백·플래그 제어) 상시 유지 |
+| 7 | **Grafana** (`grafana_client.py`) | `https://grafana.aitestbed.kr` (Org 89) | NCP API Latency(P95/P99), Vertex Grounding 지연(`~4.68s`)·쿼터 소진율, 단계별 LLM 토큰·비용, 2계층 배치 Heartbeat 실시간 관제 및 Alert | NCP 서버 로컬 헬스 로그 및 n8n/Discord 직접 경보 유지 |
+
 ## Testing Strategy
 
 1. **Unit**: 연산 함수(YoY/MoM/Z-score/Surprise), 압력 지수, 확률 모델, 시뮬레이터, Brier Score. 백엔드는 pytest, 프론트는 Vitest.
@@ -594,26 +663,30 @@ LLM 서비스 고유 보완 항목(논문에 없는 부분, 멘토와 논의할 
 5. **E2E**: 대시보드 핵심 흐름(Playwright).
 6. **Security**: 인젝션 문구가 들어간 뉴스 샘플, PII 입력, 종목 추천 요청 거절 테스트.
 
-## Deployment
+## Deployment (구성 N 기본 확정 및 멀티클라우드 호환)
 
-- 로컬: 기존 Docker Compose.
-- AWS: Lambda + EventBridge(수집), Lambda 또는 ECS Fargate(오케스트레이터), DynamoDB, S3, 검색 색인, API Gateway, CloudWatch.
-- 프론트엔드: 공개 데모는 Vercel 정적 배포. 정식 버전도 Vercel 또는 S3 + CloudFront를 쓰고 API는 AWS에 둔다.
+- **로컬 개발**: Docker Compose + SQLite(WAL/FTS5) + `.env`(`AITESTBED_API_KEY`, 공공 API 키).
+- **MVP 운영 (구성 N — Naver Cloud Platform 메인 + GCP Vertex 체리피킹)**:
+  - **메인 애플리케이션·DB**: NCP Server(Ubuntu LTS, Docker Compose: `Nginx(Let's Encrypt TLS, proxy_read_timeout 90s)` + `FastAPI` + `2계층 스케줄 워커` + `SQLite WAL/FTS5`). NCP ACG(방화벽)로 `80/443` 외 포트를 차단하고 예측 이력·감사 로그 테이블에 SQLite `BEFORE UPDATE/DELETE RAISE(ABORT)` 불변 트리거를 적용한다.
+  - **백업 스토리지**: NCP Object Storage(`https://kr.object.ncloudstorage.com`, S3 호환 `boto3`) 버전 관리 버킷에 일 1회 암호화 스냅샷·원문·백테스트 이력을 증분 백업한다.
+  - **AI 추론 & 웹 그라운딩**: 메인 추론은 `https://gateway.aitestbed.kr/v1`을 호출하고, Google Search Grounding은 Vercel OIDC WIF 브리지(`api/grounding.ts` → `vercel-pool`, 또는 NCP Self-OIDC → `ncp-pool`)를 통해 GCP Vertex AI(`my-project-crypto-496705`, `global / gemini-3-flash-preview`)만 체리피킹 호출한다.
+- **프론트엔드**: Vercel(`macro-intelligence-demo`) 배포 유지(프론트 서빙 + `/api/grounding` Keyless WIF 브리지 겸용).
+- **클라우드 확장 옵션 (구성 A~D)**: 저장소·LLM·스케줄 인터페이스를 통해 AWS(Lambda·Step Functions·DynamoDB·S3) 또는 GCP(Cloud Run·Firestore·GCS)로 코드 변경 없이 이식 가능.
 
 ## BYOK(Bring Your Own Key) 기반 시나리오 시뮬레이션 설계
 
 ### 1. 보안 및 키 관리 원칙
-- **클라이언트 사이드 격리 (Local Storage Only)**: 사용자가 입력한 API 키(AITESTBED, OpenAI, Anthropic 등)는 서버나 백엔드 DB로 절대 전송/저장되지 않으며, 오직 브라우저 로컬 스토리지에 암호화/마스킹 상태로 보관된다.
-- **안전한 통신**: API 호출은 사용자의 브라우저에서 직접 게이트웨이 엔드포인트(https://gateway.aitestbed.kr/v1 등)로 안전하게 호출되거나, 키가 없는 경우 내장된 결정론적 시뮬레이션 알고리즘으로 안전하게 폴백한다.
+- **클라이언트 사이드 세션 격리 (`sessionStorage` 기본)**: 사용자가 입력한 API 키(AITESTBED, Gemini, OpenAI 등)는 서버나 백엔드 DB로 절대 전송/저장되지 않는다. 정적 SPA에서의 XSS 노출 위험을 최소화하기 위해 **탭 종료 시 즉시 휘발되는 `sessionStorage`(또는 메모리 상태)** 보관을 기본으로 하며, 화면에는 마스킹(`sk-••••1234`) 값만 노출한다(기기에 영구 유지 옵션을 선택할 때만 평문 `localStorage` 주의 고지 표시).
+- **CORS 검증 및 안전한 폴백**: 브라우저에서 직접 호출 가능한 CORS 허용 엔드포인트(`https://gateway.aitestbed.kr/v1` 등)를 우선 연결하며, CORS 미지원 공급자이거나 키가 없는 경우 내장된 결정론적 시뮬레이션 알고리즘으로 안전하게 폴백한다.
 
 ### 2. 실시간 시나리오 시뮬레이션 파이프라인 흐름
 1. **트리거**: 사용자가 시나리오 탭에서 [▶ 실시간 시나리오 시뮬레이션 시작] 버튼 클릭.
 2. **지표 수집 및 특성 추출**: 6대 에이전트(물가, 성장, 고용, 금융환경, 대외, 중앙은행)의 최신 24개 지표 및 정책결정자 반응함수 피처 집계.
 3. **확률 연산 및 보정**:
-   - 정규화 로지스틱 회귀 (k \mid x) = 	ext{softmax}((Wx+b)/T)$ 적용
-   - Temperature Scaling (=1.45$)을 통한 극단 확률 보정
-   - Crisis 국면 확률의 직교 분리 연산
-4. **결과 반영**: UI 상에서 Base, Hawkish, Dovish, Crisis 확률 및 전파 경로가 실시간 시각화 애니메이션과 함께 즉각 갱신.
+   - 저자유도 정규화 로지스틱 회귀 $p(k \mid x) = \mathrm{softmax}((Wx+b)/T)$ (또는 순서형 로지스틱) 적용
+   - Leave-One-Out으로 적합된 Temperature Scaling ($T=1.45$)을 통한 과신 확률 보정
+   - Crisis 국면 확률의 직교 분리 산출 및 4시나리오 결합확률 투영($P_3(k) \times (1 - P_{\text{crisis}})$)
+4. **결과 반영**: UI 상에서 3구간 금리 경로·Crisis 스트레스 확률(및 4시나리오 호환 뷰)과 전파 경로가 실시간 시각화 애니메이션과 함께 즉각 갱신.
 
 ## 공개 데모 UI와 실제 구현의 대응
 
