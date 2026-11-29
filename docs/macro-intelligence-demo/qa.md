@@ -10,7 +10,7 @@ AI 질의응답 탭의 답변을 만듭니다. LLM을 호출하지 않고, 질�
 
 ## Output
 
-`answerQuestion(question: string): Answer`
+`answerQuestion(question, ds?, lang?): Answer`, `questionTopic(question, ds?, lang?): Topic`
 
 ```ts
 interface Answer {
@@ -18,6 +18,8 @@ interface Answer {
   refs: string[] // 근거로 쓴 카드 이름. 대체 답변이면 빈 배열
 }
 ```
+
+`questionTopic` 은 `answerQuestion` 이 그 질문에 쓰는 규칙의 주제(`'invest' | 'ref' | 'loan' | 'fx' | 'news' | 'rate' | 'other'`)를 돌려줍니다. 같은 키워드와 같은 우선순위를 쓰므로 두 함수의 분류는 항상 같습니다. 실데이터 답변(`lib/realAnswers.ts`)이 주제를 고를 때 씁니다.
 
 규칙은 위에서부터 먼저 맞는 것을 씁니다.
 
@@ -32,6 +34,10 @@ interface Answer {
 | - | 그 외, 빈 입력 | 지원 주제 안내 |
 
 질문은 앞 `MAX_QUESTION_LENGTH`(200자)까지만 보고, 공백을 지우고 소문자로 바꿔 비교합니다. 입력 창도 `maxLength`로 같은 길이를 제한합니다.
+
+대출 비교 답변의 "가장 불리한 시나리오" 이름은 시나리오의 표시 이름(`ko` 필드. 화면 언어로 옮겨져 있음)입니다. 예전에는 한국어 화면에서 영문 이름(`Hawkish`)이 나왔습니다.
+
+한국을 골랐고 실데이터 묶음(`real`)이 있으면, 투자 권유 거절(1번)을 뺀 모든 주제를 이 답변 대신 `lib/realAnswers.ts`가 답합니다: 한국은행 금리는 모형의 다음 회의 확률과 에이전트의 실제 판단 방향, 미국 금리·환율·코스피·국고채는 통계적 기준선, 대출 비교는 실제 대출 금리 통계와 가정 경로, 뉴스와 지표는 경기 스트레스 점수, 그 밖의 질문은 실제로 답할 수 있는 주제 안내. 필요한 블록이 없는 주제만 이 답변으로 남습니다. 조건과 답변 내용은 [real-dashboard.md](./real-dashboard.md)의 "질의응답" 절에 있습니다.
 
 ## 예시
 

@@ -93,4 +93,7 @@ npm run preview   # dist 미리보기 (http://localhost:4173)
 - [data.md](./data.md): 예시 데이터 계약
 - [finance.md](./finance.md): 계산 함수
 - [qa.md](./qa.md): 데모 질의응답
+- [live-data.md](./live-data.md): 실데이터 연결 계층, 탭별 실데이터·예시 구분, `real` 묶음 전체 연결
+- [real-dashboard.md](./real-dashboard.md): 대시보드·시나리오·시뮬레이션·질의응답의 실데이터 화면(통계적 기준선, 가정 경로, 전파 경로, 자기개선 현황)
+- [real-occupations.md](./real-occupations.md): 직업군별 영향 탭의 실데이터 화면(발표 통계와 공식을 밝힌 계산)
 - [deploy.md](./deploy.md): Vercel 배포

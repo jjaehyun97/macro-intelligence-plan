@@ -26,7 +26,9 @@ n8n (매시 7분) ── GET /v1/health ── 상태·신선도 확인
 | 코드 위치·실행 계정 | `/opt/macro-intelligence/`, 전용 계정 `macro`(로그인 불가). 유닛에 `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`를 걸어 이 폴더 밖에는 쓰지 못한다(2026-11-29, 이전에는 root로 `/root/workspace`에서 실행) |
 | 설정 파일 | `/etc/caddy/Caddyfile`, `/etc/macro/macro.env`(권한 600: CORS 허용 출처, 새로 조회 간격, 실행 훅 시크릿) |
 | 비밀값 | `/opt/macro-intelligence/.env`(권한 600). uvicorn `--env-file`로 읽는다. `macro.env`에 같은 이름이 있으면 `macro.env`가 우선한다 |
-| 일일 실행 | `crontab` `30 7 * * *` → `/usr/local/bin/macro-daily.sh`: 실행 훅 호출, DB 백업(`/var/backups/macro/`, 14일 보관), 로그 `/var/log/macro-daily.log` |
+| 일일 실행 | `crontab` `30 7 * * *` → `/usr/local/bin/macro-daily.sh`: 실행 훅 호출(수집 → 예측 → 진단 → 자기개선 주기 → 도구 동기화), DB 백업(`/var/backups/macro/`, 14일 보관), 로그 `/var/log/macro-daily.log` |
+| 매시 수집 | `crontab` `5 * * * *` → `/usr/local/bin/macro-hourly.sh`: 일 주기 지표·뉴스·정책 발표만 다시 수집(LLM 호출 없음), 로그 `/var/log/macro-hourly.log`. 설명과 스크립트 사본은 [ops-hourly.md](ops-hourly.md) (2026-11-29) |
+| 변경 전 백업 | `/var/backups/macro/pre-allgreen.sqlite3`(2026-11-29 19:11, 새 묶음 반영 직전의 DB), `pre-allgreen-code/`(그때의 코드), `pre-allgreen-crontab.txt` |
 | 감시 | n8n 워크플로 "Macro Intelligence - API heartbeat"(정의: `macro/ops/n8n_heartbeat.json`). 상태가 `ok`가 아니거나 최신 vintage가 2.5일보다 오래되면 실행이 실패로 기록된다 |
 | 웹 연결 | Vercel 환경변수 `VITE_API_BASE`(Production). 서버에 실패하면 웹은 정적 스냅샷으로 넘어간다 |
 | 접속 IP | uvicorn `--proxy-headers --forwarded-allow-ips 127.0.0.1`. Caddy 뒤에서도 요청 제한이 사용자 IP별로 걸린다 |

@@ -56,7 +56,7 @@ python -m macro.pipeline --freeze           # 다음 회의용 스냅샷 JSON �
 
 - `build_signals`: 에이전트마다 LLM 신호를 만들고, LLM이 없거나 그 에이전트가 결측이면 **그 에이전트만** 규칙 기반 신호로 대체한다. 출처는 `signal_source: llm | rules | mixed`로 남는다.
 - `build_record`: 피처 → 신호 → 압력 지수 → 확률 → Crisis → 4시나리오를 만들고 `freeze.seal`로 봉인한다. 계수는 `forecast.current_params()`(백테스트 적합값이 있으면 그것, 없으면 사전값)를 쓴다.
-- `run`: 하루 한 번만 저장한다(`forecast_id`가 날짜별로 고유, 추가 전용). 같은 날 다시 돌리면 저장을 건너뛴다.
+- `run`: 하루 한 번만 저장한다(`forecast_id`가 날짜별로 고유, 추가 전용). 같은 날 다시 돌리면 저장을 건너뛴다. 계수는 `forecast.current_params(db_path=db)`로 읽는다. 자기개선 루프가 DB에 등록한 운영 버전(`learning.active_params`)이 있으면 그것을, 없거나 값이 깨졌으면 파일(`macro/params/bok_ord_logit.json`) → 사전값 순서로 쓴다. 첫 학습 주기는 파일의 계수를 그대로 등록하므로 승격이 일어나기 전에는 계수가 바뀌지 않는다([learning.md](learning.md)). 이미 저장된 예측은 바뀌지 않는다. 주의: 한 번 등록된 뒤에는 `python -m macro.backtest`가 파일을 새 계수로 바꿔 써도 일일 예측에는 반영되지 않는다(DB의 운영 버전이 우선). 백테스트 계수를 운영에 쓰려면 학습 루프의 승격을 거치거나 `LearningStore.add_version`으로 직접 등록해야 한다.
 - `alerts`: 같은 회의에 대한 직전 예측보다 확률이 10%p 이상 움직였거나 Crisis 조건이 새로 충족되면 경보를 만든다.
 - `--freeze`: 회의 전날까지만 `docs/live-track-record/`에 JSON을 쓴다(이미 있으면 쓰지 않는다).
 
@@ -77,7 +77,7 @@ LLM 공급자가 죽어도 예측이 멈추지 않아야 하고(요구사항 14.
 | `to_pct(probs)` | 정수 %(합이 정확히 100, 최대 잔여법) |
 | `horizon_probs(probs, n)` | n회 회의 뒤 금리가 높을/같을/낮을 확률 |
 | `bok_target(record)` | 대시보드의 대상 카드(1M·3M·6M·12M 확률, 현재 금리, 신호 수준) |
-| `agent_cards(record, obs)` | 에이전트 카드 6개(신호, 지표, 최근 추이) |
+| `agent_cards(record, obs)` | 에이전트 카드 6개(신호, 지표, 최근 추이). 지표마다 기준 시점(`as_of`)과 출처 기관 이름(`source`. 예측 기록의 입력 요약 `inputs.inputs[지표].source` 를 `realviews.SOURCE_NAMES` 로 옮긴 값, 모르면 빈 문자열)을 싣는다. `source_url` 은 싣지 않는다 |
 | `scenarios(record)` | 4시나리오 확률과 13점 금리 경로 |
 | `backtest_view(report)` | 신뢰도 검증 화면용 백테스트 요약 |
 | `dashboard(record, ...)` | 위 전부를 묶은 응답 |
@@ -106,10 +106,35 @@ uvicorn macro.api:app --host 127.0.0.1 --port 8000     # 문서: /v1/docs
 | `GET /v1/meetings` | 금통위 일정과 결과, 다음 회의 |
 | `GET /v1/documents/search?q=` | 의결문 FTS5 검색 |
 | `GET /v1/backtest/summary` | 백테스트 요약 |
-| `GET /v1/dashboard/KR` | 웹이 한 번에 받는 묶음 |
-| `POST /v1/hooks/run` | 수집·예측 실행(스케줄러용, `X-Macro-Secret` 헤더 필요) |
+| `GET /v1/dashboard/KR` | 웹이 한 번에 받는 묶음. `real` 키의 모양은 [realviews.md](realviews.md) |
+| `POST /v1/hooks/run` | 수집·예측 실행(스케줄러용, `X-Macro-Secret` 헤더 필요). 응답의 `after`에 뒤 작업 요약이 붙는다 |
 
 리포트(`GET /v1/reports/latest`)와 질의응답(`POST /v1/ask`)은 [report.md](report.md)에 따로 정리했다. 경로는 15개다.
+
+### 일일 실행의 순서 (`_default_runner`)
+
+수집 → 회의 일정 갱신 → 뉴스·정책 발표 → 예측(`pipeline.run`) → 정책 진단(`write_diagnosis`) → 자기개선 주기(`learning.cycle`) → (`MACRO_TOOLSYNC=1`일 때만) 지원 도구 동기화(`toolsync.run`).
+
+- 뒤의 세 단계는 실패해도 예측 결과가 그대로 나간다. 학습 주기와 도구 동기화는 `after_run(db, today)`가 맡고, 예외를 올리지 않는다. 실패 사유는 예외 종류만 경고 로그(journald)에 남긴다.
+- 실행 훅 응답에 요약이 붙어 `/var/log/macro-daily.log`에 남는다.
+
+```json
+{"forecast_id": "fc_BOK_UNKNOWN_asof_20261129", "stored": false, "probs": {"cut": 0.0043, "hold": 0.715, "hike": 0.2807},
+ "alerts": [], "signal_source": "llm",
+ "after": {"diagnosis": true,
+           "learning": {"skipped": false, "recorded": 20, "scored": 1, "promoted": [], "rolledBack": [], "errors": []},
+           "toolsync": {"enabled": false}}}
+```
+
+위는 2026-11-29 19:21 수동 실행의 실제 응답이다(3분 14초). 그날 예측이 이미 저장돼 있어 `stored`는 `false`다.
+
+- `learning.skipped`가 `true`면 그날 주기가 이미 돌았다는 뜻이다(하루 한 번). 주기나 동기화 자체가 예외로 끝나면 그 자리에 `{"error": "<예외 종류>"}`만 온다.
+- 도구 동기화는 환경변수 `MACRO_TOOLSYNC`가 `1`일 때만 돈다(`toolsync_enabled`). 기본은 꺼져 있고 그때 요약은 `{"enabled": false}`다. 운영 서버에는 루트의 도구 클라이언트와 도구 자격증명이 없어, 켜 두면 `toolsync.failed`에 6개가 날마다 남아 실제 장애와 구분할 수 없기 때문이다([toolsync.md](toolsync.md)). 켰을 때의 요약은 `{"ok": [...], "skipped": [...], "failed": [...]}`다.
+- 화면의 "지금 새로 조회"(`POST /v1/refresh`)도 같은 실행기를 쓴다.
+
+### 화면 묶음 캐시
+
+`real`(실데이터 묶음)은 계산이 1초쯤 걸려 캐시한다. 캐시 열쇠는 (오늘 날짜, 예측 ID, 예측 생성 시각, 관측값 표의 마지막 행 번호 `observation_stamp`, 모형 버전 표의 마지막 행 번호 `version_stamp`)다. 관측값은 추가만 되므로 매시 수집이 새 값을 넣으면 행 번호가 바뀌고, 다음 조회 때 묶음을 다시 만든다. 기준선 설정이 승격·롤백되면 `model_versions`에 행이 늘어 `version_stamp`가 바뀌므로, 새 관측값이 없어도 `real.targets`가 새 설정으로 다시 만들어진다(캐시 밖인 `real.learning`과 버전이 어긋나지 않는다). 진단(`real.diagnosis`)과 자기개선 요약(`real.learning`)은 캐시 밖에서 매번 저장된 최신 것을 읽는다.
 
 ### 환경변수
 
@@ -119,6 +144,7 @@ uvicorn macro.api:app --host 127.0.0.1 --port 8000     # 문서: /v1/docs
 | `MACRO_CORS_ORIGINS` | 허용할 웹 출처(쉼표 구분). 없으면 CORS 헤더를 내지 않는다 |
 | `MACRO_WEBHOOK_SECRET` | 실행 훅 공유 시크릿. 없으면 훅은 503 |
 | `MACRO_RATE_LIMIT` | IP당 분당 요청 수(기본 120) |
+| `MACRO_TOOLSYNC` | `1`이면 일일 실행 뒤에 지원 도구 동기화를 돈다. 없거나 다른 값이면 돌지 않는다(기본) |
 
 ### 보안
 

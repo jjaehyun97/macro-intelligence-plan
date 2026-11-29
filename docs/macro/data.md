@@ -109,14 +109,17 @@ python -m macro.collect --check               # 지표별로 한 번씩 조회�
 python -m macro.collect --start 2020-01-01    # 과거 백필
 python -m macro.collect                       # 최근 구간만 갱신(일일 실행)
 python -m macro.collect --only KR_CPI,VIX
+python -m macro.collect --cycle D --days 7    # 일(D) 주기 지표만, 최근 7일 구간으로(매시 수집용. ops-hourly.md)
 ```
 
 - `fetch_ecos` / `fetch_fred` / `fetch_upbit` / `fetch_coinbase`: 소스별 조회. period 표기를 `YYYY-MM-DD`(일) · `YYYY-MM`(월) · `YYYYQn`(분기) · `YYYY`(연)로 통일한다.
 - 그 밖의 소스는 `macro/extsources.py`의 수집기를 쓴다(3.1절). `collect.FETCHERS`에 함께 등록돼 있다.
+- `fetch_fred`는 요청한 구간(`start`~`end`) 밖의 행을 버린다. FRED는 시작일이 그 계열의 마지막 관측일보다 뒤면 구간을 무시하고 전체 이력을 돌려주기 때문이다(주간 발표 환율·실업수당 계열에서 실제로 일어났다). 버리지 않으면 과거 값 전체가 오늘 날짜 vintage로 쌓인다.
+- ECOS 연간 통계(가계금융복지조사 등 `cycle: A`)는 `FETCHERS["ecos"]`가 `sectorsources.fetch_ecos_annual`로 넘긴다(`sectorsources.with_annual(fetch_ecos)`). 일·월·분기는 그대로 `fetch_ecos`가 받는다. 산업·직업군 지표는 [sectors.md](sectors.md) 참조.
 - `windows()`: ECOS 샘플 키는 요청당 10행이라 구간을 10행씩 잘라 여러 번 부른다. `ECOS_API_KEY`가 있으면 한 번에 받는다.
-- `collect_one()`: 지표 하나를 받아 저장하고 `{id, ok, added, rows, last, error}`를 돌려준다. 예외를 올리지 않는다. 소스에 맞는 수집기가 없으면 `error: 수집기 없음: <source>`로 건너뛴다.
-- `run()`: 활성 지표 전체를 돈다. 하나가 실패해도 나머지는 계속한다.
-- `trigger_airbyte()`: `AIRBYTE_CONNECTION_ID`가 있으면 Airbyte 동기화를 깨운다. 실패해도 직접 수집은 그대로 진행한다(요구사항 36.1, 36.8).
+- `collect_one()`: 지표 하나를 받아 저장하고 `{id, ok, added, rows, last, error}`를 돌려준다. 예외를 올리지 않는다. 소스에 맞는 수집기가 없으면 `error: 수집기 없음: <source>`로 건너뛴다. 동시에 도는 다른 수집(매시 수집, 화면의 새로 조회)이 같은 행을 먼저 넣었으면 그 행만 건너뛰고, 저장소가 잠겨 있으면 그 지표만 `error: 저장 실패(OperationalError)`로 남긴다(다음 실행에서 다시 받는다).
+- `run()`: 활성 지표 전체를 돈다. 하나가 실패해도 나머지는 계속한다. `cycles={"D"}`를 주면 그 주기의 지표만, `recent_days=7`을 주면 다시 보는 구간을 주기별 기본값(`RECENT`: 일 14, 월 150, 분기 400, 연 1100일) 대신 7일로 쓴다. 명령줄의 `--cycle`, `--days`가 이 두 인자다.
+- `trigger_airbyte()`: `AIRBYTE_CONNECTION_ID`가 있으면 Airbyte 동기화를 깨운다. 실패해도 직접 수집은 그대로 진행한다(요구사항 36.1, 36.8). `--cycle`을 준 가벼운 수집은 동기화를 깨우지 않는다(동기화는 크레딧을 쓴다).
 
 ### 3.1 해외·시장 소스 수집기 — `macro/extsources.py`
 

@@ -163,7 +163,7 @@ npx vitest run src/lib/liveData.test.ts
 
 **왜 필요한가.** 강도 0.62 같은 숫자만으로는 무엇을 보고 그렇게 판단했는지 알 수 없다. 지표마다 발표 주기가 달라 기준 시점도 다르다.
 
-**구현.** `liveData.ts`의 파서가 `keyDrivers`의 `feature_id`를 지표 `details`에서 찾아 이름과 단위를 붙인다(찾지 못한 항목은 버린다). `AgentCard.live`와 `IndicatorReading.asOf`는 실데이터일 때만 채워지므로 예시 데이터 화면에는 나타나지 않는다. 문구는 7개 언어지만 에이전트 서술과 지표 이름은 백엔드가 주는 한국어 그대로다.
+**구현.** `liveData.ts`의 파서가 `keyDrivers`의 `feature_id`를 지표 `details`에서 찾아 이름과 단위를 붙인다(찾지 못한 항목은 버린다). `AgentCard.live`와 `IndicatorReading.asOf`·`source`(출처 기관. 서버가 줄 때만)는 실데이터일 때만 채워지므로 예시 데이터 화면에는 나타나지 않는다. 한국은행 대상의 판정 기준(`outcomeRule`)과 기간별 확률의 산출 방법(`horizonMethod`)도 서버 문장을 받아 `applyLive`가 덮어쓴다. 서버가 주지 않으면 빈 문자열로 두고 화면은 그 줄을 내린다(예시 데이터의 손으로 쓴 판정 기준을 실데이터 옆에 두지 않는다). 문구는 7개 언어지만 에이전트 서술과 지표 이름은 백엔드가 주는 한국어 그대로다.
 
 ## E2E 테스트 — `e2e/flow.spec.ts`
 
@@ -297,3 +297,106 @@ npm run e2e      # 개발 서버를 띄우고 Chromium 으로 실행
 ### 테스트
 
 `src/components/RealTabs.test.tsx`(파서의 부분 무효화·근거 필터링, 숫자 표기, 가중 중앙값, 탭 4개 렌더링과 예시 화면 대체, 국가 요약 띠, 탭 출처), `e2e/flow.spec.ts`(탭 4개가 실데이터 화면을 보여 주고 가로로 넘치지 않음). Playwright 캐시 경로(`PWTEST_CACHE_DIR`)에 한글이 들어가면 실행이 조용히 실패하므로 영문 경로를 쓴다.
+
+## real 묶음 전체 연결: 대시보드·시나리오·시뮬레이션·직업군·질의응답 (2026-11-29 통합)
+
+앞 절들의 분류표와 한계는 그 시점 기준이다. 탭 분류와 `real` 묶음의 모양은 이 절이 지금 상태다.
+
+### 기능
+
+서버가 `real`에 새로 싣는 블록 5개(`sectors`, `targets`, `transmission`, `scenarios`, `learning`)를 `parseReal`이 함께 읽어 한 묶음(`LiveReal`)으로 내보낸다. 화면은 모두 `useReal()` 하나로 받는다.
+
+| 파일 | 바뀐 것 |
+| --- | --- |
+| `src/lib/liveReal.ts` | `LiveReal`이 `RealMore`(기준선·전파 경로·가정 경로·학습 현황)를 잇고 `sectors`를 더했다. `EMPTY_REAL`은 열 개 키가 모두 `null`. `parseReal`은 `parseRealMore(v)`와 `parseSectors(v.sectors)`를 부른다 |
+| `src/lib/liveTargets.ts` | `moreOf(real)`이 타입 단언 없이 네 키를 꺼낸다 |
+| `src/components/Occupations.tsx` | 래퍼가 `useReal()?.sectors`를 바로 읽는다 |
+| `src/lib/dataSource.ts` | `fromReal`에 다섯 탭의 조건, `LIVE_NOTE`를 7개 언어로, `MIXED.ask` 문구 갱신 |
+| `src/lib/realAnswers.ts` | `localAnswersAreReal`에 대출 금리 통계 조건 추가. 통계가 없을 때 대출 비교 답변이 "실제 통계로 계산했다"고 적지 않는다 |
+| `src/components/Ask.tsx` | 화면 내 답변까지 실데이터 근거일 때 첫 인사말을 바꾼다 |
+| `src/App.tsx` | 실데이터일 때 바닥글 문구(`footer-note`) |
+| `src/components/Dashboard.tsx` | 조기경보가 없는 날의 안내(`alerts-empty`), 붙일 항목이 없으면 "리스크 요인" 이름표를 내린다 |
+| `src/components/Simulator.tsx`, `RealScenarioParts.tsx`, `src/styles.css` | 화면 확인에서 찾은 넘침·빈 칸 수정(아래 "화면 확인") |
+
+블록별 파서와 화면은 [real-dashboard.md](real-dashboard.md)(기준선·전파 경로·가정 경로·학습 현황), [real-occupations.md](real-occupations.md)(직업군)에 있다. 서버가 만드는 모양은 [`../macro/realviews.md`](../macro/realviews.md)의 "새 묶음의 모양".
+
+`liveSectors.ts`와 `liveTargets.ts`는 `liveReal.ts`에서 타입만 가져간다(`import type`). `liveReal.ts`가 두 모듈의 파서를 불러도 실행 시 순환 참조는 없다.
+
+### 왜 필요한가
+
+두 화면 묶음(직업군, 대시보드·시나리오)은 따로 만들어졌고, `parseReal`이 새 블록을 싣기 전에는 앱에서 예시 화면만 나왔다. 연결 지점을 `parseReal` 한 곳으로 모아야 화면마다 응답을 따로 해석하는 일이 없고, 탭 색(`tabSource`)과 화면 분기(각 탭 래퍼)가 같은 값을 본다.
+
+### 탭 분류 (`tabSource(tab, liveOn, real)`)
+
+한국을 골랐고 실데이터가 로드됐을 때의 조건이다. 조건이 거짓이면 그 탭만 "일부 실데이터"(주황)로 남고 기존 예시 화면이 나온다.
+
+| 탭 | 초록(실데이터)이 되는 조건 | 화면에 적는 것 |
+| --- | --- | --- |
+| 대시보드 | `real.targets !== null` | 한국은행은 전망 모형, 그 밖의 대상은 통계적 기준선. 신뢰도 숫자 없음, 과거 채점 표시 |
+| 시나리오·전망 | `real.scenarios !== null` | 금리 경로는 가정. 전파 경로(`real.transmission`)가 없으면 예시 대신 이유를 적는다 |
+| 대출·자산 시뮬레이션 | `real.scenarios !== null` 이고 `realLoanRate(real, real.transmission) !== null` | 대출 잔액·기간·예금 잔액은 입력 예시값 |
+| 직업군별 영향 | `real.sectors !== null` | 발표 통계와 공식을 밝힌 단순 계산 |
+| AI 질의응답 | `localAnswersAreReal(real, moreOf(real))`: 미국 금리·환율 기준선(3M), 가정 경로, 대출 금리 통계, 경기 스트레스가 모두 있음 | 한국은행 금리 답변은 모형의 다음 회의 확률, 미국 금리·환율·국고채·코스피 답변은 기준선, 대출 비교의 잔액·기간은 입력 예시값 |
+| 전세계·자산시장·가계·정책 진단 | 앞 절과 같다(`world`, `markets`, `household`, `diagnosis`) | |
+| 근거 탐색·신뢰도 검증·뉴스 근거 | 실데이터가 켜져 있으면 항상 | |
+
+2026-11-29 운영 응답 스냅샷에서는 블록 10개가 모두 와서 아키텍처(설명 탭)를 뺀 열두 탭이 초록이다.
+
+초록 점은 "예시 수치가 없다"는 뜻이다. 가정·기준선·입력 예시값이 있는 탭은 탭 맨 위 출처 줄(`sourceNote`, `LIVE_NOTE`)이 무엇이 그런 값인지 적는다. 출처 줄 문구는 7개 언어다.
+
+### Output
+
+- `parseReal(v): LiveReal` — 키 10개. 블록마다 따로 검사해 잘못된 블록만 `null`. 새 키가 없는 예전 응답은 기존 다섯 블록만 채운다. 예외를 던지지 않는다.
+- `EMPTY_REAL` — 열 개 키가 모두 `null`.
+- `tabSource`, `sourceNote` — 시그니처는 그대로다.
+- `localAnswersAreReal(real, more): boolean` — 대출 금리 통계가 없으면 `false`.
+- 화면 표식(`data-testid`): `alerts-empty`(대시보드), `footer-note`(바닥글), `sim-results`(시뮬레이션 결과 표).
+
+```ts
+const real = parseReal(json.real)
+Object.keys(real).length               // 10
+tabSource('dashboard', true, real)     // 'live'
+tabSource('dashboard', true, { ...real, targets: null })                     // 'mixed'
+tabSource('simulator', true, { ...real, household: null, transmission: null }) // 'mixed' (금리 칸이 입력 예시값)
+```
+
+### 화면 확인
+
+개발 서버를 띄워 Chromium으로 열세 탭을 1280·390px 폭에서 캡처해 눈으로 확인했고(새로 켜진 다섯 탭 중심, 영어 화면은 1280px만), 320px까지 페이지 가로 넘침과 가로 스크롤 뒤로 숨는 표를 측정했다. 찾아 고친 것:
+
+- 자산시장 탭이 390px에서 페이지 전체를 456px 가로로 밀어냈다. `.main`이 격자인데 그 아래 내용에 `min-width: 0`이 없어서였다. `styles.css`에 `.main > * { min-width: 0; }`을 넣었다.
+- 시뮬레이션의 "시나리오별 결과" 표가 1280px에서 마지막 칸(예금 이자 변화)이 가로 스크롤 뒤로 숨었다. 칸 여백을 줄였다(`table.compact`).
+- 시뮬레이션 제목 옆 배지가 320px에서 화면 밖으로 10px 나갔다. 줄바꿈을 허용했다.
+- 대시보드의 조기경보 카드가 경보가 없는 날 제목만 있는 빈 카드였다. 없다고 적는다.
+- 시나리오 탭의 금리 경로 카드가 옆 카드 높이만큼 늘어나 빈 칸이 컸다. 위쪽 정렬로 바꿨다.
+- 바닥글이 실데이터일 때도 "실제 데이터 연동 전 단계"라고 했다. 실데이터일 때의 문구를 따로 둔다.
+- 질의응답 첫 인사말이 "미리 준비한 근거 데이터로만 답합니다"라고 했다. 화면 내 답변까지 실데이터 근거일 때는 그렇게 적지 않는다.
+
+화면 글자에 `null`·`undefined`·`NaN`이 새는 곳은 없었다(JSON 예시 코드 블록 제외).
+
+### 한계
+
+- 질의응답에서 어느 주제에도 걸리지 않는 질문의 안내 문구(`lib/qa.ts`의 대체 답변)는 "미리 준비한 근거 데이터로 다음 주제에만 답합니다"라는 예전 문장 그대로다. 수치는 없다.
+- 서버가 쓴 문장(기준선 판정, 전파 경로 규칙, 요약)은 한국어로만 온다. 전파 경로 규칙 문장에는 내부 상태 이름(`no_data_after`)이, 요약에는 지표 ID(`KR_EXPORTS.yoy_3m_avg`)가 그대로 들어 있다.
+- 좁은 화면에서 칸이 많은 표(자기개선 현황, 자산 움직임, 시나리오별 결과)는 카드 안에서 가로로 스크롤해야 한다. 페이지 전체가 밀리지는 않는다.
+- 시뮬레이션의 결과 표는 1024px 안팎(두 단이 유지되는 좁은 폭)에서는 여전히 가로 스크롤이 생긴다.
+- 대시보드에서 기준선 대상의 기간을 바꿔도 서버가 준 한 줄 설명(`headline`)은 3개월 기준 문장 그대로다.
+- 검사 도우미(`isObj`, `str`, `num` 등)가 `liveReal.ts`, `liveSectors.ts`, `liveTargets.ts`에 같은 내용으로 세 벌 있다. 공용 모듈로 빼는 일은 따로 한다.
+
+### 테스트
+
+| 파일 | 확인하는 것 |
+| --- | --- |
+| `src/lib/liveReal.test.ts` | 운영 응답의 블록 10개 파싱, 빈 묶음, 새 블록 하나만 잘못된 경우(다섯 블록 × 다섯 가지 잘못된 값), 표시가 빠진 블록 거부, 정해 둔 필드 밖의 값(`source_url` 등)이 결과에 실리지 않는 것 |
+| `src/lib/dataSource.test.tsx` | 탭별 조건의 경계(블록 하나씩 뺀 경우, 대출 금리 통계의 두 출처, 질의응답이 쓰지 않는 대상), 세 구분 × 열두 탭 × 7개 언어의 문구, 실데이터 탭의 안내 내용 |
+| `src/App.real.test.tsx` | 스냅샷으로 앱 전체를 그렸을 때 탭별 실데이터 화면과 출처 표시, 예시 수치가 남지 않는 것, 화면 글자에 `null`이 새지 않는 것, 영어 출처 줄, 다른 나라, 블록이 빠진 날의 탭별 복귀, 조기경보 없는 날, 바닥글 |
+| `src/lib/realAnswers.test.ts`, `src/components/RealPolicies.test.tsx` | 대출 금리 통계가 없을 때의 답변 문구와 조건, 직업군 예시 화면이 `sectors`가 없을 때만 나오는 것 |
+| `e2e/flow.spec.ts` | 열두 탭의 초록 표시와 출처 줄, 대시보드의 기준선 선택·기간 전환·모형 복귀, 시나리오의 전파 경로 구간 전환, 시뮬레이션의 금리 시작값과 입력 유지·결과 표, 직업군의 가정 선택 단추와 접힌 통계 펼치기, 질의응답의 화면 내 실데이터 답변(서버 실패 상황), 390px 가로 넘침, 새 블록이 빠진 응답에서 탭별 복귀 |
+
+```bash
+npx tsc --noEmit -p .
+npx vitest run
+PWTEST_CACHE_DIR=C:/Users/Public/pw/cache9 node node_modules/@playwright/test/cli.js test --reporter=line
+```
+
+2026-11-29 결과: 타입 검사 통과, 단위 33개 파일 691건 통과, 로컬 E2E 14건 통과(정적 스냅샷만 사용, API 서버 미연결 상태).
